@@ -42,6 +42,14 @@ FAIL = "[FAIL]"
 WARN = "[WARN]"
 INFO = "[INFO]"
 ERROR = "[ERROR]"
+# Distinct from PASS on purpose: zero parsed files is "not looked at", and giving it
+# the PASS marker is the silent-green failure this protocol exists to prevent.
+NO_SCAN = "[NO SCAN]"
+
+# The defensive-pattern scanner parses Python only (scanner.scan_file rejects any
+# other suffix and scan_directory globs *.py). Keep this in sync with scanner.py; it
+# is what the NO_SCAN line reports so a reader knows why nothing was analyzed.
+SCANNABLE_SUFFIXES = (".py",)
 
 
 def _cmd_check(args):
@@ -213,7 +221,8 @@ def _cmd_report(args):
     _safe_print("=" * 60)
 
     # Scanner
-    _safe_print(f"\n[Scanner] {scan_summary['total']} findings")
+    scanned_files = len(results)
+    _safe_print(f"\n[Scanner] {scan_summary['total']} findings (across {scanned_files} files)")
     for sev in ("error", "warning", "info"):
         count = scan_summary["by_severity"].get(sev, 0)
         if count:
@@ -238,14 +247,23 @@ def _cmd_report(args):
     errors = scan_summary["by_severity"].get("error", 0)
     unresolved = noise_summary["unresolved"]
 
-    if errors >= 3:
-        _safe_print(f"   {WARN} Excessive defensive patterns — significant dishonest-defense signals")
-    if unresolved >= 5:
-        _safe_print(f"   {WARN} Accumulated unresolved noise — unhandled cognitive boundaries")
-    if errors == 0 and unresolved == 0:
-        _safe_print(f"   {PASS} Code healthy — all public functions anchored, no pending noise")
-    elif errors < 3 and unresolved < 5:
-        _safe_print(f"   {INFO} Code mostly healthy, minor improvements needed")
+    if scanned_files == 0:
+        # Second Law (falsifiability): a PASS over zero parsed files claims a check
+        # that never happened. Report the absence of evidence as such — a reader who
+        # gates on this output must not get a silent green on a project in a language
+        # the scanner does not parse.
+        supported = ", ".join(SCANNABLE_SUFFIXES)
+        _safe_print(f"   {NO_SCAN} no scannable files — the scanner parses {supported} only")
+        _safe_print(f"   (not a health verdict: nothing was analyzed)")
+    else:
+        if errors >= 3:
+            _safe_print(f"   {WARN} Excessive defensive patterns — significant dishonest-defense signals")
+        if unresolved >= 5:
+            _safe_print(f"   {WARN} Accumulated unresolved noise — unhandled cognitive boundaries")
+        if errors == 0 and unresolved == 0:
+            _safe_print(f"   {PASS} Code healthy — {scanned_files} file(s) scanned, 0 findings, no pending noise")
+        elif errors < 3 and unresolved < 5:
+            _safe_print(f"   {INFO} Code mostly healthy, minor improvements needed")
 
 
 def _cmd_ai_context(args):

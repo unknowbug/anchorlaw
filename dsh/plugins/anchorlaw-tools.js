@@ -23,12 +23,24 @@ export const name = 'anchorlaw-tools'
 export const inject = ['tools', 'subprocess']
 
 export function apply(ctx, config) {
-  // Optional capabilities, read with ctx.get and handled when absent.
+  // Hard dependency: `inject` declares it, so the loader waited for it.
   const subprocess = ctx.get('subprocess')
-  const skills = ctx.get('skills')
-  const fsService = ctx.get('fs')
-  const sandboxPolicy = ctx.get('sandboxPolicy')
-  if (subprocess === undefined) return
+  // Optional capabilities are resolved per call, not captured once here: a service
+  // that publishes after apply() would otherwise leave these bound to undefined
+  // forever and silently degrade the tools that use them (reported in issue #4).
+  const skillsOf = () => ctx.get('skills')
+  const fsOf = () => ctx.get('fs')
+  const sandboxPolicyOf = () => ctx.get('sandboxPolicy')
+  if (subprocess === undefined) {
+    // `inject` declares subprocess, so the loader should have waited for it. If we
+    // still land here, say so instead of returning silently: a silent return leaves
+    // the entry active with zero tools registered and nothing in the log.
+    ctx.logger?.warn?.(
+      'anchorlaw-tools: the subprocess service is missing after activation; '
+      + 'the four anchorlaw_* tools were NOT registered',
+    )
+    return
+  }
 
   // Resolve the interpreter once, trying `python` first (Windows and most
   // distros) then `python3` — several Linux distributions (Kylin included)
@@ -96,12 +108,14 @@ export function apply(ctx, config) {
     } catch (error) {
       // fall through
     }
+    const sandboxPolicy = sandboxPolicyOf()
     if (sandboxPolicy && sandboxPolicy.workspaceRoot) return sandboxPolicy.workspaceRoot
     return '.'
   }
 
   async function absPath(p, cwd) {
     const raw = String(p)
+    const fsService = fsOf()
     if (fsService !== undefined) {
       try {
         const target = await fsService.resolve(raw, { cwd })
@@ -218,6 +232,7 @@ export function apply(ctx, config) {
       } catch (error) {
         lines.push('python check failed: ' + error.message)
       }
+      const skills = skillsOf()
       if (skills !== undefined) {
         try {
           const list = await skills.list({ cwd, scope: exec && exec.agent })
