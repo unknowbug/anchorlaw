@@ -19,14 +19,15 @@ def _cpp_scan_file(file_path: str) -> list:
     return scan_cpp_file(file_path)
 
 
-def _cpp_scan_dir(dir_path: str, recursive: bool) -> dict:
-    """Extract and validate @anchor annotations from all C++ files in a dir."""
-    from anchorlaw_scanner.cpp import scan_cpp_file, CPP_EXTENSIONS
+def _cpp_scan_dir(dir_path: str, recursive: bool, lang: str = "cpp") -> dict:
+    """Extract and validate @anchor annotations from one comment-form language."""
+    from anchorlaw_scanner.cpp import scan_cpp_file, CPP_EXTENSIONS, LANG_EXTENSIONS
+    suffixes = LANG_EXTENSIONS.get(lang, CPP_EXTENSIONS)
     base = Path(dir_path)
     files = list(base.rglob("*")) if recursive else list(base.iterdir())
     results = {}
     for f in files:
-        if f.suffix.lower() not in CPP_EXTENSIONS:
+        if f.suffix.lower() not in suffixes:
             continue
         if any(part.startswith(".") for part in f.parts):
             continue
@@ -75,9 +76,9 @@ def _cmd_check(args):
     if path.is_file() and is_cpp_file(str(path)):
         _print_cpp_results({str(path): _cpp_scan_file(str(path))})
         return
-    # Comment-form languages (C++/Go/Java): directory with --lang → annotation-extraction
+    # Comment-form languages (C++/Go/Java/Rust): directory with --lang → annotation-extraction
     if path.is_dir() and args.lang != "python":
-        _print_cpp_results(_cpp_scan_dir(str(path), recursive=not args.no_recursive))
+        _print_cpp_results(_cpp_scan_dir(str(path), recursive=not args.no_recursive, lang=args.lang))
         return
 
     if path.is_file():
@@ -170,9 +171,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_check = sub.add_parser("check", help="Scan for defensive patterns")
     p_check.add_argument("path", help="File or directory path")
-    p_check.add_argument("--lang", choices=["python", "cpp", "go", "java"], default="python",
+    p_check.add_argument("--lang", choices=["python", "cpp", "go", "java", "rust"], default="python",
                          help="Scan language: python (defensive patterns) or "
-                              "comment-form (cpp/go/java: @anchor annotation-extraction, Level 1)")
+                              "comment-form (cpp/go/java/rust: @anchor annotation-extraction, Level 1). "
+                              "The value selects that language's file extensions; it does not enable "
+                              "P1-P6 detection for comment-form languages.")
     p_check.add_argument("--no-recursive", action="store_true",
                          help="Don't recursively scan subdirectories")
 

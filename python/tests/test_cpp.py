@@ -224,5 +224,73 @@ class TestCommentFormGoJava:
                                 no_recursive=False)
         cli._cmd_check(ns)
         out = capsys.readouterr().out
-        # 注释式模式（cpp/go/java）共享同一提取器，目录扫描覆盖全部注释式文件
-        assert "Total: 2 anchors" in out  # App.java test + main.go idk
+        # v0.27: `--lang <x>` selects that language's extensions. Before this,
+        # every non-python --lang scanned ALL comment-form files, so `--lang java`
+        # also reported main.go; it now reports App.java only.
+        assert "Total: 1 anchors" in out
+
+
+class TestCommentFormRust:
+    """v0.27：Rust 与 C++/Go/Java 同注释式声明位置（行注释 // @anchor.*）。
+
+    依据见协议 §2.4：v0.16 的"Rust 原生保证已足够"只对算术/所有权类成立，
+    对编译器看不见的静默语义类不成立。
+    """
+
+    def test_rust_extension_registered(self):
+        assert is_cpp_file("lib.rs")
+        assert is_cpp_file("src/chunkrandom.rs")
+        from anchorlaw_scanner.cpp import LANG_EXTENSIONS
+        assert ".rs" in LANG_EXTENSIONS["rust"]
+        assert ".rs" not in LANG_EXTENSIONS["cpp"]
+        assert ".cpp" not in LANG_EXTENSIONS["rust"]
+
+    def test_scan_rust_line_comment(self, tmp_path):
+        f = _write(tmp_path, "chunkrandom.rs", '''
+            fn population(chunk_x: i64) -> i64 {
+                // @anchor.test("matches Java wrapping arithmetic", source="trace:java-ref#f2b1a393")
+                chunk_x.wrapping_mul(3129871)
+            }
+        ''')
+        anchors = scan_cpp_file(f)
+        assert len(anchors) == 1
+        assert anchors[0].kind == "test"
+        assert anchors[0].valid
+        assert anchors[0].source == "trace:java-ref#f2b1a393"
+
+    def test_scan_rust_block_comment(self, tmp_path):
+        f = _write(tmp_path, "light.rs", '''
+            /*
+             * @anchor.idk("negative opacity sentinel unverified")
+             */
+            fn opacity() -> u8 { 0 }
+        ''')
+        anchors = scan_cpp_file(f)
+        assert len(anchors) == 1 and anchors[0].kind == "idk"
+
+    def test_rust_string_literal_is_not_an_anchor(self, tmp_path):
+        # Same defect class the comment mask fixes for C++: text inside a string
+        # literal must not fabricate an anchor.
+        f = _write(tmp_path, "parser.rs", '''
+            let probe = line.contains("@anchor.test(") || line.contains(")");
+        ''')
+        assert scan_cpp_file(f) == []
+
+    def test_cli_check_rust_dir_excludes_other_languages(self, tmp_path, capsys):
+        import argparse
+        from anchorlaw_scanner import cli
+        _write(tmp_path, "chunkrandom.rs", '''
+            // @anchor.test("rs only", source="probe:golden#1")
+            fn f() {}
+        ''')
+        _write(tmp_path, "probe.cpp", '''
+            // @anchor.test("cpp must not appear", source="probe:block")
+            int g() { return 0; }
+        ''')
+        ns = argparse.Namespace(command="check", path=str(tmp_path), lang="rust",
+                                no_recursive=False)
+        cli._cmd_check(ns)
+        out = capsys.readouterr().out
+        assert "Total: 1 anchors" in out
+        assert "rs only" in out
+        assert "cpp must not appear" not in out

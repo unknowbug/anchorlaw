@@ -148,7 +148,7 @@ export function apply(ctx, config) {
       type: 'object',
       properties: {
         path: { type: 'string', description: 'File or directory to scan, absolute or relative to the session workspace.' },
-        lang: { type: 'string', enum: ['python', 'cpp', 'go', 'java'], default: 'python', description: 'python = defensive patterns; cpp/go/java = @anchor annotation-extraction.' },
+        lang: { type: 'string', enum: ['python', 'cpp', 'go', 'java', 'rust'], default: 'python', description: 'python = defensive patterns; cpp/go/java/rust = @anchor annotation-extraction (that language\'s files only; P1-P6 is not mapped to comment-form languages).' },
         recursive: { type: 'boolean', default: true, description: 'Recursively scan subdirectories.' },
       },
       required: ['path'],

@@ -51,7 +51,7 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 | Component | Where | State |
 |-----------|-------|-------|
-| **Spec** | `spec/protocol-v0.26.md` | Language-agnostic code-verification protocol (current) |
+| **Spec** | `spec/protocol-v0.27.md` | Language-agnostic code-verification protocol (current) |
 | **Python** | `python/anchorlaw-scanner` + `python/anchorlaw` | Scanner (verified) + anchors/noise/CLI (experimental) — the DSH tool backend |
 | **TypeScript** | `typescript/anchorlaw-scanner` | TS/JS scanner (in development) |
 
@@ -72,6 +72,8 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 > **Versioning.** `X.Y` is the protocol spec version — one frozen file per version under `spec/`, and it changes only when the normative text changes. A third digit `Z` is a **FIX release**: it ships fixes to the implementations or the host adaptation and never creates a new spec file. So `0.26.1` is a fix on top of `0.26`, and an upgrade in the protocol is `0.26` → `0.27`.
 
+> **v0.27.0 (2026-11-28):** Rust registered as a comment-form language. `// @anchor.test(…)` / `// @anchor.idk(…)` now sit at the same declaration site as C++/Go/Java, with a probe binary, a synthetic golden case, or a reference comparison as the validation carrier, and `--lang rust` selects the `.rs` files. The v0.16 not-supported decision is **corrected, not deleted** (it stays in the version history with a `SUPERSEDED IN PART` marker): its rationale — "an anchor layer would duplicate native guarantees" — holds for the arithmetic and ownership classes, where a Rust debug overflow panic acted as the free auditor that located three `wrapping_*` sites in a Java→Rust long-arithmetic port; it does not hold for the silent semantic classes the compiler cannot see: a bool field read through a numeric accessor stays `false` forever, a negative sentinel is clamped to `0` by an unsigned parse, an inline configured-feature object parsed as a string id becomes the empty id, an inclusive `for (l = top; l >= bottom; l -= step)` rewritten as a half-open `..` range shifts every sample by one, and a bit-packed `id == 0` test reads as "the whole word is zero". Five such defects in one port were each located by reference comparison or a synthetic golden case, never by the compiler, and a sixth case had an unverified naming inherited as an axiom across sessions, invalidating a five-ring mechanism chain. Registration is annotation-extraction only — P1-P6 is still not mapped to comment-form languages, and the proc-macros plan stays abandoned. `--lang` now selects that language's own extensions instead of "everything that is not python".
+>
 > **v0.26.2 (2026-11-25):** FIX release — stop reporting green on things the tool did not look at. ① `report` printed `[PASS] Code healthy — all public functions anchored` over a project it parsed nothing for: the defensive-pattern scanner reads `*.py` only, so a Rust/Tauri tree with 14 `.rs` files produced `0 findings` plus a health verdict. It now prints `[Scanner] N findings (across M files)` and, when M is 0, `[NO SCAN] no scannable files — the scanner parses .py only` with `(not a health verdict: nothing was analyzed)`. ② Comment-style anchor extraction matched `@anchor` anywhere on a line, so a string literal such as `line.contains("@anchor.test(")` paired with a later quote and fabricated an anchor whose description was `) || line.contains(`; a match now has to start inside a comment and outside a string literal (quotes with escapes, `//`, `/* */` tracked per line, block state carried across lines), which also drops quoted examples inside documentation comments. ③ The anchorlaw persona still cited `spec/protocol-v0.23` while the spec is v0.26 — corrected. ④ The tool plugin now warns instead of returning silently when the `subprocess` service is missing after activation, and resolves its optional services (`skills`, `fs`, `sandboxPolicy`) per call instead of capturing them during `apply()`, so a late-publishing service no longer degrades them permanently.
 >
 > **v0.26.1 (2026-11-17):** FIX release — installer and plugin robustness, no protocol text change. Carries the substance of two closed external PRs: the plugin's `inject` now declares `subprocess` as well as `tools` (it returns early without that service, and cordis does not order service readiness, so the four tools could silently fail to register); the interpreter lookup falls back from `python` to `python3`; the generated identity manifest is written without a BOM (PowerShell 5.1's `Set-Content -Encoding UTF8` emits one, and DSH's bare `JSON.parse` then fails every request with REQUEST_EXTENSION); the profile-patch merge stashes and restores `!!js` expressions instead of dying on them; the schema gate no longer aborts the install when Node writes a warning to stderr; `Join-Path` arguments use forward slashes so a Linux/macOS pwsh does not keep them literal; `.gitattributes` pins `*.sh` to LF; and both fail-closed gates prefer the harness's `parseEntryYaml` while falling back to `entryListSchema`, so they run against both the installed 0.2.2-rc.2 and a newer checkout. The comment claiming DSH reads only one patch layer is corrected: it reads the per-profile layer and then the home-level one, which outranks it. The installed identity version now follows this bundle's release version instead of the newest spec file, so a FIX digit reaches the profile.
@@ -149,7 +151,7 @@ anchorlaw/
 │   ├── scripts/                   # install.ps1 / selfcheck.ps1
 │   └── AGENTS.md                  # DSH maintenance entry
 ├── spec/
-│   └── protocol-v0.26.md          # Language-neutral protocol (current)
+│   └── protocol-v0.27.md          # Language-neutral protocol (current)
 ├── python/                        # Protocol implementation (DSH tool backend)
 │   ├── anchorlaw-scanner/         # Standalone scanner (Level 1, VERIFIED)
 │   └── anchorlaw/                 # Anchors / noise / CLI (Level 2-4, EXPERIMENTAL)
@@ -176,8 +178,8 @@ Start a discussion on [GitHub Discussions]() or open an issue with your findings
 
 ## References
 
-- [Protocol Specification v0.18](spec/protocol-v0.26.md)
-- Degraded Verification: [§9 of the spec](spec/protocol-v0.26.md#9-degraded-verification-v03-draft)
+- [Protocol Specification v0.18](spec/protocol-v0.27.md)
+- Degraded Verification: [§9 of the spec](spec/protocol-v0.27.md#9-degraded-verification-v03-draft)
 - [Materialist Practice Theory](https://github.com/unknowbug/anchorlaw/wiki) — the philosophical foundation
 
 ---

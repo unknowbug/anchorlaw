@@ -16,8 +16,18 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-# 注释式标注语言源文件扩展名（C++ / Go / Java）
-CPP_EXTENSIONS = {".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".hh", ".hxx", ".go", ".java"}
+# 注释式标注语言源文件扩展名（C++ / Go / Java / Rust；Rust 自 v0.27 注册）
+CPP_EXTENSIONS = {".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".hh", ".hxx", ".go", ".java", ".rs"}
+
+# 每种语言各自的扩展名集合。`--lang <x>` 按此过滤，而不是"只要不是 python 就全扫"——
+# 否则 `--lang go` 会连 .cpp 一起提取，`--lang rust` 也无从表达。
+# 协议 §2.4/§13 把它们统称 comment-form languages：声明位置相同，只有验证载体不同。
+LANG_EXTENSIONS = {
+    "cpp": {".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".hh", ".hxx"},
+    "go": {".go"},
+    "java": {".java"},
+    "rust": {".rs"},
+}
 
 # // @anchor.test("描述", source="trace:...") 或 // @anchor.idk("描述")
 _ANCHOR_RE = re.compile(

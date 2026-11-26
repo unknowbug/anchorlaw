@@ -7,7 +7,7 @@
 
 1. 确认仓库状态：本仓库根即协议事实源，本目录（`dsh/`）即 DSH 适配事实源——**单一仓库，无第二份协议副本**。
 2. 跑自检确认基线全绿：`pwsh scripts/selfcheck.ps1`（工具链 / 技能 manifest / 自扫 / 安装产物 / 插件工具 schema / preset 行解析 / 提示词变量 七项）。
-3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.26.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
+3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.27.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
 
 ## 一、本目录定位（一句话）
 
@@ -45,7 +45,7 @@
 | 协议规范版本 | `vX.Y` | 协议正文有实质改动 | `../spec/protocol-vX.Y.md`（一版一文件） |
 | 发布版本 | `X.Y.Z` | 任何交付 | `package.json` 的 `version`（单一事实源）+ 两个 README 更新日志 + 本目录 `SYNC.md` |
 
-- **`Z`（FIX）**：只修实现或宿主适配，**协议正文不动、`spec/` 不新建文件**（`spec/protocol-v0.26.md` 继续是当前规范）。
+- **`Z`（FIX）**：只修实现或宿主适配，**协议正文不动、`spec/` 不新建文件**（`spec/protocol-v0.27.md` 继续是当前规范）。
 - **`X.Y`（升级）**：协议正文变化 → 新建 `protocol-vX.Y.md` + 指针类引用同步 + §8/§10/§11 证据行 + README 换主版本条。
 - **不要用 `0.26-FIX` 这种写法**：`-` 在 semver 里是预发布标记，`0.26-FIX` 会被解析成**比 0.26 更旧**。
 - `install.ps1` 生成的插件身份版本读 `package.json` 的 `version`（X.Y.Z），因此 FIX 位会落到 profile；它不再从 spec 目录推导。
@@ -62,7 +62,7 @@
 
 ## 四、与协议核心的分工（同一个仓库内）
 
-- **仓库根（`../`）**：协议正文（`spec/protocol-v0.26.md`）、Python/TS 实现、Reasonix 版存档（`archive/reasonix/`）。
+- **仓库根（`../`）**：协议正文（`spec/protocol-v0.27.md`）、Python/TS 实现、Reasonix 版存档（`archive/reasonix/`）。
 - **本目录（`dsh/`）**：DSH 生态适配层，**同时就是 Anchorlaw 的 DSH bundle 包**（`package.json` + `cordis.patch.yml` + `plugins/` + `skills/`），入口为本文件。
 - **一致性机制**：`tests/test_manifest.py` 守护 `dsh/skills/` manifest 合法性；`SYNC.md` 记录同步溯源；协议语义更新先改仓库根，再同步本目录适配。
 
@@ -80,7 +80,7 @@
 
 | 工具 | 底层 CLI | 用途 |
 |------|----------|------|
-| `anchorlaw_scan` | `anchorlaw-scanner check` | L1 防御模式扫描（P1-P6；`lang` 可选 cpp/go/java 注释式提取） |
+| `anchorlaw_scan` | `anchorlaw-scanner check` | L1 防御模式扫描（P1-P6；`lang` 可选 cpp/go/java/**rust** 注释式提取，且只取该语言的扩展名） |
 | `anchorlaw_report` | `anchorlaw-scanner report` | 健康报告（扫描 + 噪声卡积压 + 诊断结论） |
 | `anchorlaw_ai_context` | `anchorlaw ai-context` | 噪声卡 + 课程导出（LLM 上下文注入） |
 | `anchorlaw_status` | — | 工具链版本 + 已发现 anchor-* 技能 |
