@@ -1,0 +1,141 @@
+/**
+ * audit_known_regressions.mjs — 已修缺陷的回归门禁（fail-closed）。
+ *
+ * 每条都是**曾经真实发生**过的失效，修完之后只靠人记住，下次改动很容易悄悄退回去。
+ * 本脚本把它们变成可执行断言：任何一条被退回，退出码非 0，selfcheck 第 8 项即红。
+ *
+ * 判据分两类：
+ *   absent  — 某个**错误的**写法/配置不得再出现（回归 = 重新出现）
+ *   present — 某个**正确的**写法必须在（回归 = 被删掉或改写）
+ *
+ * 这里只做**结构/文本级**判据（配置里有没有那个键、脚本里有没有那段守卫）；
+ * 行为级判据在 python/tests 与 dsh/tests/test_*.mjs 里，两边互补。
+ *
+ * 用法: node audit_known_regressions.mjs [repoRoot]
+ * 退出码: 0 全绿 / 1 有回归 / 2 守卫文件缺失（无法判定）
+ */
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const REPO = process.argv[2] ?? resolve(HERE, '..', '..')
+
+/** 每条守卫：who 说明为什么存在，避免有人"清理注释"时顺手删掉判据。 */
+const GUARDS = [
+  // ── DSH 适配层：上游漂移导致的失效 ──────────────────────────────────────
+  { id: 'cwd-prompt-variable', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '{{cwd}}',
+    why: '2026-10-10 DSH 0.2.x 删除 cwd 提示词变量；模板严格解析 → 会话组装失败' },
+  { id: 'backgroundMode-key', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: 'backgroundMode',
+    why: '2026-10-17 该键已从 dsh-tool-subagent 移除；Schemastery 静默忽略 → 死配置' },
+  { id: 'list-agents-subpath', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: 'tool-subagent-control/list-agents',
+    why: '2026-10-24 上游删除该 subpath 导出（ERR_PACKAGE_PATH_NOT_EXPORTED）' },
+  { id: 'engines-dsh-declared', kind: 'present', file: 'dsh/package.json', needle: '"dsh": "^0.2.0"',
+    why: '2026-10-24 不兼容 harness 必须 fail-closed，而不是在错误 API 上静默加载' },
+  { id: 'desktop-profile-branch', kind: 'present', file: 'dsh/scripts/install.ps1', needle: "-ieq 'desktop'",
+    why: '2026-11-13 CLI 按名字拒绝 desktop profile；install.ps1 必须自带直装分支' },
+  { id: 'selfcheck-asar-runtime', kind: 'present', file: 'dsh/scripts/selfcheck.ps1', needle: 'ELECTRON_RUN_AS_NODE',
+    why: '2026-11-13 普通 Node 的 fs 读不到 app.asar；Desktop 布局必须换运行时' },
+  { id: 'gate-parse-entry-yaml', kind: 'present', file: 'dsh/tests/audit_preset_rows.mjs', needle: 'parseEntryYaml',
+    why: '2026-11-17 0.2.2-rc.3 起 vendor/include 不再导出 entryListSchema' },
+
+  // ── 插件：issue #4 的注入竞态与解释器回退 ────────────────────────────────
+  { id: 'plugin-inject-subprocess', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: "inject = ['tools', 'subprocess']",
+    why: 'issue #4：apply() 缺 subprocess 即早退，cordis 不保证服务就绪 → 4 个工具静默不注册' },
+  { id: 'plugin-python3-fallback', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: "'python', 'python3'",
+    why: 'issue #4：麒麟等发行版只有 python3，硬编码 python 会让 4 个工具全失效' },
+  { id: 'plugin-optional-call-time', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: 'skillsOf',
+    why: 'issue #4：可选服务在 apply() 一次性捕获会把"晚发布"固化成永久降级' },
+
+  // ── 安装器：BOM / !!js / stderr / 解释器 ────────────────────────────────
+  { id: 'installer-no-bom', kind: 'present', file: 'dsh/scripts/install.ps1', needle: 'UTF8Encoding($false)',
+    why: '2026-11-17 PS 5.1 的 Set-Content -Encoding UTF8 会写 BOM → JSON.parse 抛错 → 每个请求 REQUEST_EXTENSION' },
+  { id: 'installer-js-tag-stash', kind: 'present', file: 'dsh/scripts/install.ps1', needle: '__DSH_JS_',
+    why: '2026-11-17 PyYAML 解析不了 !!js；用户补丁只要用了该 tag，合并即失败' },
+  { id: 'installer-stderr-tolerant', kind: 'present', file: 'dsh/scripts/install.ps1', needle: "ErrorActionPreference = 'Continue'",
+    why: '2026-11-17 Stop + 2>&1 会把握手警告当终止错误，在全局挂载前中止安装' },
+  { id: 'installer-python3-probe', kind: 'present', file: 'dsh/scripts/install.ps1', needle: "'python3'",
+    why: '2026-11-17 同上：安装器自身也要能找 python3' },
+  { id: 'gitattributes-lf', kind: 'present', file: '.gitattributes', needle: '*.sh text eol=lf',
+    why: '2026-11-17 Windows 检出把 .sh 写成 CRLF → Linux 上 bad interpreter' },
+
+  // ── 扫描器：假绿与字符串字面量（issue #3）────────────────────────────────
+  { id: 'scanner-no-scan-marker', kind: 'present', file: 'python/anchorlaw/anchorlaw/cli.py', needle: 'NO_SCAN',
+    why: 'issue #3：零文件被解析却报 [PASS] —— 假绿是本仓库反复修的失效形态' },
+  { id: 'scanner-comment-mask', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '_comment_mask',
+    why: 'issue #3：整行匹配会把字符串字面量里的 @anchor 配成假锚点' },
+  { id: 'scanner-lang-extensions', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: 'LANG_EXTENSIONS',
+    why: 'issue #3：--lang 原先只判"是否 python"，--lang go 会把 .cpp 一起扫' },
+  { id: 'scanner-rust-registered', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '".rs"',
+    why: '2026-11-28 v0.27 注册 Rust 为注释式语言；被删掉即回退到 v0.16 的不支持状态' },
+]
+
+const failures = []
+const skipped = []
+
+for (const guard of GUARDS) {
+  const path = join(REPO, guard.file)
+  if (!existsSync(path)) {
+    skipped.push(`${guard.id}: 守卫文件缺失 ${guard.file}`)
+    continue
+  }
+  const text = readFileSync(path, 'utf8')
+  const found = text.includes(guard.needle)
+  const ok = guard.kind === 'absent' ? !found : found
+  if (!ok) {
+    failures.push({
+      id: guard.id,
+      kind: guard.kind,
+      file: guard.file,
+      needle: guard.needle,
+      why: guard.why,
+    })
+  }
+}
+
+// ── 版本一致性：协议 X.Y 必须等于发布版本 X.Y（FIX 位可有可无）──────────────
+function checkVersionAlignment() {
+  const specDir = join(REPO, 'spec')
+  if (!existsSync(specDir) || !existsSync(join(REPO, 'dsh', 'package.json'))) return
+  const release = JSON.parse(readFileSync(join(REPO, 'dsh', 'package.json'), 'utf8')).version
+  if (typeof release !== 'string') return
+  const [relMajor, relMinor] = release.split('.')
+  // 只取 X.Y 形式（一个版本一个文件），因此直接比较主次版本号。
+  let best = null
+  for (const name of readdirSync(specDir)) {
+    const m = /^protocol-v(\d+)\.(\d+)\.md$/.exec(name)
+    if (!m) continue
+    const key = [Number(m[1]), Number(m[2])]
+    if (best === null || key[0] > best[0] || (key[0] === best[0] && key[1] > best[1])) best = key
+  }
+  if (best === null) return
+  if (String(best[0]) !== relMajor || String(best[1]) !== relMinor) {
+    failures.push({
+      id: 'version-alignment',
+      kind: 'present',
+      file: 'spec/ + dsh/package.json',
+      needle: `protocol-v${relMajor}.${relMinor}`,
+      why: `协议最新为 v${best[0]}.${best[1]}，发布版本为 ${release}——主次版本必须一致（FIX 位可领先）`,
+    })
+  }
+}
+
+checkVersionAlignment()
+
+// ── 报告 ────────────────────────────────────────────────────────────────
+console.log(`  ${GUARDS.length + 1} known-regression guard(s) checked against ${REPO}`)
+for (const s of skipped) console.log(`  SKIP  ${s}`)
+
+if (failures.length === 0) {
+  console.log('  All known regressions still fixed ✅')
+  process.exit(skipped.length > 0 ? 2 : 0)
+}
+
+for (const f of failures) {
+  const what = f.kind === 'absent' ? `重新出现 "${f.needle}"` : `缺少 "${f.needle}"`
+  console.log(`  REGRESS  ${f.id}`)
+  console.log(`           ${f.file}: ${what}`)
+  console.log(`           why: ${f.why}`)
+}
+console.log(`\n  ${failures.length} known regression(s) ❌`)
+process.exit(1)

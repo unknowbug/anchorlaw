@@ -6,7 +6,7 @@
 ## 〇、开始工作前（每个 session 必做）
 
 1. 确认仓库状态：本仓库根即协议事实源，本目录（`dsh/`）即 DSH 适配事实源——**单一仓库，无第二份协议副本**。
-2. 跑自检确认基线全绿：`pwsh scripts/selfcheck.ps1`（工具链 / 技能 manifest / 自扫 / 安装产物 / 插件工具 schema / preset 行解析 / 提示词变量 七项）。
+2. 跑自检确认基线全绿：`pwsh scripts/selfcheck.ps1`（工具链 / 技能 manifest / 自扫 / 安装产物 / 插件工具 schema / preset 行解析 / 提示词变量 / 已知回归守卫 八项）。
 3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.27.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
 
 ## 一、本目录定位（一句话）
@@ -22,7 +22,8 @@
 | `package.json` | **bundle 清单**——DSH ≥ 0.1.7 的 preset 载体：`dsh.bundle.patch` + `exports["./plugin"]` | **事实源**（改这里） |
 | `cordis.patch.yml` | **bundle patch**：声明 `anchorlaw` agent preset（`@deepseek-ai/dsh-agent-preset` 行，内含全部 preset 子行） | **事实源**（改这里） |
 | `scripts/install.ps1` | 安装/同步到 DSH 运行时（宿主级：bundle 装进 profile 的 `dsh.profile.bundles` + 用户技能 + **全局工具挂载**到 profiles/ 下所有 profile 的 `cordis.patch.yml`（自动检测；`-Profile <name>` 指定单个）。**一条命令同时维护两端**：普通 profile 走 `dsh plugin add`，Electron 独占的 `desktop` profile 走直装（CLI 按名字拒绝它）；`desktop` 的 bundle 由其自身清单 + link 依赖生效。**无项目级模式**——DSH 没有项目级插件/preset 机制） | 维护工具 |
-| `scripts/selfcheck.ps1` | 七项自检（含插件工具 schema 校验，2026-08-13 事故门禁；含 preset 行解析门禁，2026-09-09 上游改名事故门禁；第 4 项检 bundle 是否被 profile 选中，2026-09-23 事故门禁；第 7 项检提示词变量，2026-10-10 上游删除 `cwd` 事故门禁）。**第 6/7 项按 harness 布局选运行时**：源码 checkout 用 `node`，Desktop 的 `app.asar` 安装改用 `ELECTRON_RUN_AS_NODE=1 "<app>.exe"`（普通 Node 的 fs 读不到 asar）。启动时首行打印 `harness layout:` | 维护工具 |
+| `scripts/selfcheck.ps1` | **八项**自检（含插件工具 schema 校验，2026-08-13 事故门禁；含 preset 行解析门禁，2026-09-09 上游改名事故门禁；第 4 项检 bundle 是否被 profile 选中，2026-09-23 事故门禁；第 7 项检提示词变量，2026-10-10 上游删除 `cwd` 事故门禁；**第 8 项检已知回归**）。**第 6/7 项按 harness 布局选运行时**：源码 checkout 用 `node`，Desktop 的 `app.asar` 安装改用 `ELECTRON_RUN_AS_NODE=1 "<app>.exe"`（普通 Node 的 fs 读不到 asar）。启动时首行打印 `harness layout:` | 维护工具 |
+| `tests/audit_known_regressions.mjs` | **已知回归守卫**（fail-closed）——每条是**曾经真实发生过**的失效，修完后只靠人记住就等于没有守卫。这里做**结构级**断言：错误写法不得再出现（`{{cwd}}`、`backgroundMode`、`list-agents` 子路径）、正确守卫必须还在（`inject` 含 `subprocess`、`UTF8Encoding($false)`、`!!js` stash、`NO_SCAN`、`_comment_mask`、`LANG_EXTENSIONS` 等），并校验**协议主次版本 = 发布版本主次版本**。行为级判据在 `python/tests` 与 `dsh/tests/test_*.mjs`，两边互补 | 维护测试 |
 | `scripts/run_tests_sandbox.py` | 沙箱感知 pytest 包装——DSH Windows 沙箱封存 0o700 目录导致 pytest tmp 机制失效，本脚本改 0o755 后跑基线测试（`python -m pytest --rootdir=python python/tests -q` 的沙箱替代入口） | 维护工具 |
 | `tests/check_plugin_schema.mjs` | 插件工具 schema 形态校验（编译后 JSON-Schema parameters） | 维护测试 |
 | `tests/audit_preset_rows.mjs` | preset 行解析性门禁（fail-closed）——bundle patch 的 `insert[]`、group 子行、以及 **`config.plugins[]`（preset 的全部行）** 里每个 `name:` 都必须可解析，上游改名/移除即非零退出（2026-09-09 `dsh-workflow-worker-thread` → `dsh-workflow-ptc` 漂移；2026-09-23 preset 载体换成 bundle patch 后旧实现漏检 27/28 行）。**支持两种 harness 布局**：源码 checkout（`packages/` + `vendor/`）与 Desktop 的 `app.asar` 安装（`node_modules/@deepseek-ai/<pkg>`）；布局自动探测，可用 `DSH_INSTALL_DIR` 显式指定安装目录。**composition 解析随上游 API 走**：0.2.2-rc.3 起 `vendor/include` 改用 `parseEntryYaml`（不再导出 `entryListSchema`），门禁优先用前者、缺失时回退后者，故同时兼容已安装的 rc.2 与更新的 checkout | 维护测试 |

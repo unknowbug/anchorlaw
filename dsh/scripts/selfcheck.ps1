@@ -19,6 +19,11 @@
 #      upstream variable removal surfaces only when a session starts
 #      (2026-10-10: DSH 0.2.x dropped `cwd` → `unknown prompt variable "{{cwd}}"`
 #      in section "deployment:persona-prefix").
+#   8. known-regression guards via tests/audit_known_regressions.mjs — every defect
+#      this repository already fixed once is re-asserted structurally (a wrong
+#      construct must stay absent, a correct guard must stay present, and the
+#      protocol X.Y must match the release X.Y). Bug fixes whose only protection is
+#      somebody remembering them regress; this item is the memory.
 
 $ErrorActionPreference = 'Continue'
 
@@ -144,6 +149,20 @@ if ($promptVarAudit -eq 2) {
   }
 } elseif ($promptVarAudit -ne 0) {
   Write-Host "  FAIL: unregistered prompt variable in the preset template — a session would fail to assemble"; $fail = 1
+}
+
+# 8. known-regression guards (fail-closed; see audit_known_regressions.mjs)
+#    Every entry there is a defect that actually happened once and was fixed. Its only
+#    other protection was somebody remembering it, which is not protection. Structural
+#    assertions live here; behavioural ones live in python/tests and dsh/tests.
+Write-Host ""
+Write-Host "[8] known-regression guards"
+node (Join-Path $srcRoot 'tests/audit_known_regressions.mjs') 2>&1
+$regressionAudit = $LASTEXITCODE
+if ($regressionAudit -eq 2) {
+  Write-Host "  FAIL: a guarded file is missing — cannot judge regressions"; $fail = 1
+} elseif ($regressionAudit -ne 0) {
+  Write-Host "  FAIL: a previously fixed defect is back — see the REGRESS lines above"; $fail = 1
 }
 
 Write-Host ""
