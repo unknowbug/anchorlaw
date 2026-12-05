@@ -52,6 +52,25 @@ NO_SCAN = "[NO SCAN]"
 SCANNABLE_SUFFIXES = (".py",)
 
 
+def _count_scannable_files(path: Path) -> int:
+    """Count the files the defensive-pattern scanner would actually parse.
+
+    scan_directory keeps only files that produced at least one pattern, so
+    len(results) means "files WITH findings", not "files scanned". Deciding
+    "nothing was looked at" from it misfires on a project whose files are clean —
+    2026-12-05: a directory holding a single `x = 1` file reported
+    `[NO SCAN] no scannable files`. The count is therefore derived independently,
+    mirroring scan_directory's selection: `*.py`, hidden parts skipped.
+    """
+    if path.is_file():
+        return 1 if path.suffix == ".py" else 0
+    return sum(
+        1
+        for candidate in path.rglob("*.py")
+        if not any(part.startswith(".") for part in candidate.parts)
+    )
+
+
 def _cmd_check(args):
     """Scan files/directories for defensive patterns."""
     from anchorlaw_scanner.scanner import scan_file, scan_directory, summarize
@@ -78,7 +97,10 @@ def _cmd_check(args):
             total_patterns += 1
 
     _safe_print(f"\n{'-' * 70}")
-    _safe_print(f"Total: {total_patterns} defensive patterns (across {len(results)} files)")
+    _safe_print(
+        f"Total: {total_patterns} defensive patterns "
+        f"(across {_count_scannable_files(path)} files)"
+    )
 
     # Summary
     all_patterns = []
@@ -221,7 +243,8 @@ def _cmd_report(args):
     _safe_print("=" * 60)
 
     # Scanner
-    scanned_files = len(results)
+    # "scanned" counts files actually parsed, not files that produced findings.
+    scanned_files = _count_scannable_files(path)
     _safe_print(f"\n[Scanner] {scan_summary['total']} findings (across {scanned_files} files)")
     for sev in ("error", "warning", "info"):
         count = scan_summary["by_severity"].get(sev, 0)

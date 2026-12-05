@@ -41,6 +41,7 @@
  *         DSH_SKIP_PROMPT_VAR_AUDIT=1 显式接受该缺口。
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
@@ -53,20 +54,57 @@ const REPO = resolve(HERE, '..', '..')
  * 这种布局必须用 `ELECTRON_RUN_AS_NODE=1 "<app>.exe"` 跑本脚本。注册点扫描的差别：
  * checkout 扫 `packages|apps|vendor`，已安装布局扫 `node_modules/@deepseek-ai/<pkg>/lib`。
  */
-const CHECKOUT = process.env.DSH_CHECKOUT ?? 'D:\\git\\deepseek-harness'
+/**
+ * harness checkout discovery.
+ *
+ * The previous default was the hard-coded Windows path D:\git\deepseek-harness, so
+ * on a Linux host both gates exited 2 and the whole self-verification chain silently
+ * became unrunnable after the host migration (2026-12-05). An explicit DSH_CHECKOUT
+ * still wins; otherwise probe the layouts a host actually uses.
+ */
+function detectCheckout() {
+  const explicit = process.env.DSH_CHECKOUT
+  if (typeof explicit === 'string' && explicit !== '') return explicit
+  const home = homedir()
+  const candidates = [
+    // source-checkout session: DSH_INSTALL_DIR is <checkout>/apps/cli
+    process.env.DSH_INSTALL_DIR ? resolve(process.env.DSH_INSTALL_DIR, '..', '..') : undefined,
+    join(home, 'apps', 'dsh-src'),
+    join(home, 'git', 'deepseek-harness'),
+    join(home, 'deepseek-harness'),
+    'D:\\git\\deepseek-harness', // legacy Windows dev box
+  ].filter(candidate => typeof candidate === 'string' && candidate !== '')
+  return candidates.find(candidate => existsSync(join(candidate, 'packages'))) ?? candidates[candidates.length - 1]
+}
+
+const CHECKOUT = detectCheckout()
 
 /** 已安装 harness 的 `resources` 目录（含 `app.asar`）；找不到返回 undefined。 */
 function detectInstallDir() {
+  const home = homedir()
   const roots = [
     process.env.DSH_INSTALL_DIR,
+    process.env.DSH_INSTALL_DIR ? join(process.env.DSH_INSTALL_DIR, 'resources') : undefined,
+    join(home, 'apps', 'DeepSeek Harness', 'resources'),
+    '/opt/DeepSeek Harness/resources',
+    '/usr/lib/deepseek-harness/resources',
     process.env.ProgramFiles ? join(process.env.ProgramFiles, 'DeepSeek Harness', 'resources') : undefined,
     process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness', 'resources') : undefined,
   ].filter(root => typeof root === 'string' && root !== '')
   return roots.find(root => existsSync(join(root, 'app.asar')))
 }
 
+/** DSH_INSTALL_DIR 可能直接指进 asar；判据用 app.asar，不用 DSH_NODE_EXECUTABLE 是否存在。 */
+function asarDshFromEnv() {
+  const dir = process.env.DSH_INSTALL_DIR
+  if (typeof dir !== 'string' || !dir.includes('app.asar')) return undefined
+  const root = dir.slice(0, dir.indexOf('app.asar') + 'app.asar'.length)
+  const dsh = join(root, 'dsh')
+  return existsSync(dsh) ? dsh : undefined
+}
+
 const INSTALL_DIR = detectInstallDir()
-const ASAR_DSH = INSTALL_DIR === undefined ? undefined : join(INSTALL_DIR, 'app.asar', 'dsh')
+const ASAR_DSH = asarDshFromEnv() ?? (INSTALL_DIR === undefined ? undefined : join(INSTALL_DIR, 'app.asar', 'dsh'))
 
 /** 选布局：源码 checkout 优先（开发机），否则已安装的 asar 运行时。 */
 const LAYOUT = existsSync(join(CHECKOUT, 'packages')) ? 'checkout'

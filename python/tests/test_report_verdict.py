@@ -41,3 +41,22 @@ def test_python_project_still_reports_counts(tmp_path, monkeypatch, capsys):
     assert "across 1 files" in out
     assert "[NO SCAN]" not in out
     assert ("[PASS] Code healthy" in out) or ("[INFO]" in out)
+
+
+def test_clean_file_still_counts_as_scanned(tmp_path, monkeypatch, capsys):
+    """A file with no findings is still a scanned file.
+
+    2026-12-05: `scan_directory` keeps only files that produced a pattern, so the
+    count meant "files WITH findings"; a directory holding a single `x = 1` file
+    reported `[NO SCAN] no scannable files` — the very false green this module
+    exists to prevent, inverted.
+    """
+    (tmp_path / ".anchorlaw").mkdir()
+    (tmp_path / "clean.py").write_text("x = 1\n", encoding="utf-8")
+    _run_report(monkeypatch, tmp_path)
+    out = capsys.readouterr().out
+
+    assert "[NO SCAN]" not in out
+    assert "across 1 files" in out
+    # Not asserting the PASS wording: noise cards written by sibling tests leak into
+    # export_summary() and flip the verdict to [INFO]. The invariant here is the count.

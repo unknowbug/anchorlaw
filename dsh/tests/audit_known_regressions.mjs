@@ -56,7 +56,7 @@ const GUARDS = [
     why: '2026-11-17 Stop + 2>&1 会把握手警告当终止错误，在全局挂载前中止安装' },
   { id: 'installer-python3-probe', kind: 'present', file: 'dsh/scripts/install.ps1', needle: "'python3'",
     why: '2026-11-17 同上：安装器自身也要能找 python3' },
-  { id: 'gitattributes-lf', kind: 'present', file: '.gitattributes', needle: '*.sh text eol=lf',
+  { id: 'gitattributes-lf', kind: 'present', file: '.gitattributes', pattern: '\\*\\.sh\\s+text eol=lf',
     why: '2026-11-17 Windows 检出把 .sh 写成 CRLF → Linux 上 bad interpreter' },
 
   // ── 扫描器：假绿与字符串字面量（issue #3）────────────────────────────────
@@ -68,6 +68,30 @@ const GUARDS = [
     why: 'issue #3：--lang 原先只判"是否 python"，--lang go 会把 .cpp 一起扫' },
   { id: 'scanner-rust-registered', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '".rs"',
     why: '2026-11-28 v0.27 注册 Rust 为注释式语言；被删掉即回退到 v0.16 的不支持状态' },
+  // ── POSIX 门禁链（2026-12-05 宿主迁 Linux）────────────────────────────────
+  { id: "posix-selfcheck-exists", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "audit_preset_rows.mjs",
+    why: "2026-12-05：pwsh 不再是前提；没有 sh 孪生，整条门禁链在 Linux 上直接断掉" },
+  { id: "posix-selfcheck-vars", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "audit_prompt_variables.mjs",
+    why: "第 7 段必须仍在链上；缺了就把模板变量门禁悄悄丢掉" },
+  { id: "posix-selfcheck-regressions", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "audit_known_regressions.mjs",
+    why: "第 8 段必须仍在链上" },
+  { id: "posix-asar-runtime", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "ELECTRON_RUN_AS_NODE",
+    why: "asar 布局下普通 Node 的 fs 读不到 app.asar，门禁会全部 exit 2" },
+  { id: "posix-skip-switch", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "DSH_SKIP_PRESET_AUDIT",
+    why: "两条链路对\"能不能跳过\"必须给同一答案" },
+  // 匹配"非注释行里调用 pwsh"；说明文字里提到 pwsh 是允许的（这里就在提）。
+  { id: "posix-selfcheck-not-pwsh", kind: "absent", file: "dsh/scripts/selfcheck.sh", pattern: "^[^#]*\\bpwsh\\b",
+    why: "sh 孪生一旦被改回 PowerShell 包装器，Linux 上就等于没有门禁" },
+  { id: "posix-install-exists", kind: "present", file: "dsh/scripts/install.sh", needle: "check_plugin_schema.mjs",
+    why: "install 侧同样需要 POSIX 孪生，否则\"能验不能装\"" },
+  { id: "posix-install-rowgate", kind: "present", file: "dsh/scripts/install.sh", needle: "audit_preset_rows.mjs",
+    why: "坏行装得进去，只会在建会话时炸——安装前必须拦" },
+  { id: "posix-install-helper", kind: "present", file: "dsh/scripts/dsh_install_helper.py", needle: "merge-patch",
+    why: "JSON/YAML 手术集中在 helper；被删则 install.sh 无法挂载" },
+  { id: "posix-checkout-discovery", kind: "present", file: "dsh/tests/audit_preset_rows.mjs", needle: "detectCheckout",
+    why: "2026-12-05：门禁曾把 DSH_CHECKOUT 默认写死 Windows 路径，Linux 上必然 exit 2" },
+  { id: "posix-homedir", kind: "present", file: "dsh/tests/audit_prompt_variables.mjs", needle: "homedir",
+    why: "同一处：不引入 homedir 就只能写死某个平台的 home" },
 ]
 
 const failures = []
@@ -80,14 +104,17 @@ for (const guard of GUARDS) {
     continue
   }
   const text = readFileSync(path, 'utf8')
-  const found = text.includes(guard.needle)
+  // `needle` 是字面量；`pattern` 用于"意图明确、写法可变"的断言（例如空白对齐）。
+  const found = guard.pattern !== undefined
+    ? new RegExp(guard.pattern, 'm').test(text)
+    : text.includes(guard.needle)
   const ok = guard.kind === 'absent' ? !found : found
   if (!ok) {
     failures.push({
       id: guard.id,
       kind: guard.kind,
       file: guard.file,
-      needle: guard.needle,
+      needle: guard.pattern !== undefined ? `/${guard.pattern}/` : guard.needle,
       why: guard.why,
     })
   }

@@ -118,8 +118,16 @@ if (Test-Path $legacyDir) {
 }
 $userSkills = Join-Path $dshHome 'skills'
 $count = @(Get-ChildItem -Path $userSkills -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'anchor-*' }).Count
-Write-Host "  OK user skills: $count anchor-* directories"
-if ($count -lt 11) { Write-Host "  FAIL: expected 11 anchor skills"; $fail = 1 }
+if ($count -ge 11) {
+  Write-Host "  OK user skills: $count anchor-* directories"
+} elseif ($env:DSH_REQUIRE_USER_SKILLS -eq "1") {
+  Write-Host "  FAIL: user skills: only $count anchor-* directories (DSH_REQUIRE_USER_SKILLS=1 requires 11)"; $fail = 1
+} else {
+  # A bundle-only deploy is legal: the preset still reaches skills through its own
+  # skill-filesystem root. selfcheck.sh has always warned here; the two chains must
+  # not answer "is this a failure" differently.
+  Write-Host "  WARN: user skills: only $count anchor-* directories — pass DSH_REQUIRE_USER_SKILLS=1 to require them"
+}
 
 # 5. plugin tool-schema shape (compiled JSON-Schema parameters; see check_plugin_schema.mjs)
 Write-Host ""
