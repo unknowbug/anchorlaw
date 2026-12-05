@@ -9,7 +9,7 @@
 2. 跑自检确认基线全绿（八项：工具链 / 技能 manifest / 自扫 / 安装产物 / 插件工具 schema / preset 行解析 / 提示词变量 / 已知回归守卫）：
    - Windows：`pwsh scripts/selfcheck.ps1`
    - Linux / macOS：`bash scripts/selfcheck.sh`（2026-12-05 起，两条链路同一批执法者）
-   - 宿主用 PEP 668 管理 Python 时，先让 `anchorlaw` / `anchorlaw_scanner` 可导入（`uv venv` 或 `PYTHONPATH=python/anchorlaw:python/anchorlaw-scanner`），否则第 1–3 段会红。
+   - 宿主用 PEP 668 管理 Python 时，先建仓库内 venv：`python3 -m venv .venv && .venv/bin/python -m pip install -e python/anchorlaw-scanner -e python/anchorlaw pytest`。两个 POSIX 脚本的 `pick_python()` 会自动优先用 `$REPO/.venv/bin/python`（前提是它真能导入两个包），因此之后**不需要任何环境变量**。
 3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.27.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
 
 ## 一、本目录定位（一句话）

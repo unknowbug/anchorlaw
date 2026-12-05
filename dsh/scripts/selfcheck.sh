@@ -62,10 +62,23 @@ should_run() {
   esac
 }
 
-PY=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1; then PY=$candidate; break; fi
-done
+# 解释器选择：优先仓库内 .venv（PEP 668 托管 Python 的机器上这是唯一干净路径），
+# 但只在该解释器能导入两个包时才采用；否则回退系统 python3，让第 1-3 段如实报 FAIL。
+pick_python() {
+  local candidate
+  local first=""
+  for candidate in "$REPO/.venv/bin/python" "$(command -v python3 || true)" "$(command -v python || true)"; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+    [ -z "$first" ] && first=$candidate
+    if "$candidate" -c "import anchorlaw_scanner, anchorlaw" >/dev/null 2>&1; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  echo "$first"
+}
+
+PY=$(pick_python)
 
 # ── 布局识别 ────────────────────────────────────────────────────────────────
 NODE_BIN=node

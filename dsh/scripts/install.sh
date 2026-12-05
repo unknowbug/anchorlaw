@@ -38,8 +38,23 @@ ok()   { echo "  OK $*"; }
 warn() { echo "  WARN $*"; }
 die()  { echo "  FAIL $*" >&2; exit 1; }
 
-PY=""
-for candidate in python3 python; do command -v "$candidate" >/dev/null 2>&1 && { PY=$candidate; break; }; done
+# 解释器选择：优先仓库内 .venv（PEP 668 托管 Python 的机器上这是唯一干净路径），
+# 但只在该解释器能导入两个包时才采用；否则回退系统 python3，让第 1-3 段如实报 FAIL。
+pick_python() {
+  local candidate
+  local first=""
+  for candidate in "$REPO/.venv/bin/python" "$(command -v python3 || true)" "$(command -v python || true)"; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+    [ -z "$first" ] && first=$candidate
+    if "$candidate" -c "import anchorlaw_scanner, anchorlaw" >/dev/null 2>&1; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  echo "$first"
+}
+
+PY=$(pick_python)
 [ -z "$PY" ] && die "python3 not found"
 
 NODE=node
