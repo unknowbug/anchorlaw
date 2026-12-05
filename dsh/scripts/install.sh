@@ -15,6 +15,7 @@ set -uo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SRC=$(dirname "$SCRIPT_DIR")
+REPO=$(dirname "$SRC")
 HELPER="$SCRIPT_DIR/dsh_install_helper.py"
 
 DSH_HOME=$(printenv DSH_HOME || true)
@@ -56,6 +57,8 @@ pick_python() {
 
 PY=$(pick_python)
 [ -z "$PY" ] && die "python3 not found"
+# 补丁合并需要 PyYAML；提前检查，别等到写了一半才失败
+"$PY" -c "import yaml" >/dev/null 2>&1 || die "PyYAML missing for $PY — install it ($PY -m pip install pyyaml)"
 
 NODE=node
 DSH_INSTALL_DIR_ENV=$(printenv DSH_INSTALL_DIR || true)

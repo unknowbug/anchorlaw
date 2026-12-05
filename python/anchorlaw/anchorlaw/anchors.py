@@ -152,22 +152,28 @@ class FunctionAnchors:
         return "degrading"
 
     def _any_stale_unknown(self) -> bool:
-        """Check if any i_dont_know anchor is older than 90 days."""
+        """Check if any i_dont_know anchor is older than 90 days.
+
+        Fail-closed (§5.3, v0.28): an unknown whose age cannot be established — no
+        `created_at`, or a value that does not parse — counts as stale. It used to count
+        as fresh, so a rotted idk could keep a `healthy` status; the clause exists to
+        escalate uncertainty, not to reward missing data.
+        """
         from datetime import datetime, timezone, timedelta
-        try:
-            now = datetime.now(timezone.utc)
-            threshold = timedelta(days=90)
-            for u in self.unknowns:
-                if u.created_at:
-                    try:
-                        created = datetime.fromisoformat(u.created_at)
-                        if (now - created) > threshold:
-                            return True
-                    except (ValueError, TypeError):
-                        pass
-            return False
-        except Exception:
-            return False
+        now = datetime.now(timezone.utc)
+        threshold = timedelta(days=90)
+        for unknown in self.unknowns:
+            if not unknown.created_at:
+                return True
+            try:
+                created = datetime.fromisoformat(unknown.created_at)
+            except (ValueError, TypeError):
+                return True
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            if (now - created) > threshold:
+                return True
+        return False
 
 
 class AnchorRegistry:

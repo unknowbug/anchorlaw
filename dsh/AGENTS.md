@@ -9,8 +9,8 @@
 2. 跑自检确认基线全绿（八项：工具链 / 技能 manifest / 自扫 / 安装产物 / 插件工具 schema / preset 行解析 / 提示词变量 / 已知回归守卫）：
    - Windows：`pwsh scripts/selfcheck.ps1`
    - Linux / macOS：`bash scripts/selfcheck.sh`（2026-12-05 起，两条链路同一批执法者）
-   - 宿主用 PEP 668 管理 Python 时，先建仓库内 venv：`python3 -m venv .venv && .venv/bin/python -m pip install -e python/anchorlaw-scanner -e python/anchorlaw pytest`。两个 POSIX 脚本的 `pick_python()` 会自动优先用 `$REPO/.venv/bin/python`（前提是它真能导入两个包），因此之后**不需要任何环境变量**。
-3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.27.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
+   - 宿主用 PEP 668 管理 Python 时，先建仓库内 venv：`python3 -m venv .venv && .venv/bin/python -m pip install -e python/anchorlaw-scanner -e python/anchorlaw pytest pyyaml`（`pyyaml` 是安装器的补丁合并依赖）。两个 POSIX 脚本的 `pick_python()` 会自动优先用 `$REPO/.venv/bin/python`（前提是它真能导入两个包），因此之后**不需要任何环境变量**。
+3. 若改动涉及协议语义：协议正文在上层 `../spec/protocol-v0.28.md`（§8 Maturity / §11 全称声称审计 / §14 Skill Manifest），证据必须跟着走；技能正文直接改本目录 `skills/`（DSH 技能唯一事实源，协议 §14 是宿主无关的技能规范）。
 
 ## 一、本目录定位（一句话）
 
@@ -52,7 +52,7 @@
 | 协议规范版本 | `vX.Y` | 协议正文有实质改动 | `../spec/protocol-vX.Y.md`（一版一文件） |
 | 发布版本 | `X.Y.Z` | 任何交付 | `package.json` 的 `version`（单一事实源）+ 两个 README 更新日志 + 本目录 `SYNC.md` |
 
-- **`Z`（FIX）**：只修实现或宿主适配，**协议正文不动、`spec/` 不新建文件**（`spec/protocol-v0.27.md` 继续是当前规范）。
+- **`Z`（FIX）**：只修实现或宿主适配，**协议正文不动、`spec/` 不新建文件**（`spec/protocol-v0.28.md` 继续是当前规范）。
 - **`X.Y`（升级）**：协议正文变化 → 新建 `protocol-vX.Y.md` + 指针类引用同步 + §8/§10/§11 证据行 + README 换主版本条。
 - **不要用 `0.26-FIX` 这种写法**：`-` 在 semver 里是预发布标记，`0.26-FIX` 会被解析成**比 0.26 更旧**。
 - `install.ps1` 生成的插件身份版本读 `package.json` 的 `version`（X.Y.Z），因此 FIX 位会落到 profile；它不再从 spec 目录推导。
@@ -69,7 +69,7 @@
 
 ## 四、与协议核心的分工（同一个仓库内）
 
-- **仓库根（`../`）**：协议正文（`spec/protocol-v0.27.md`）、Python/TS 实现、Reasonix 版存档（`archive/reasonix/`）。
+- **仓库根（`../`）**：协议正文（`spec/protocol-v0.28.md`）、Python/TS 实现、Reasonix 版存档（`archive/reasonix/`）。
 - **本目录（`dsh/`）**：DSH 生态适配层，**同时就是 Anchorlaw 的 DSH bundle 包**（`package.json` + `cordis.patch.yml` + `plugins/` + `skills/`），入口为本文件。
 - **一致性机制**：`tests/test_manifest.py` 守护 `dsh/skills/` manifest 合法性；`SYNC.md` 记录同步溯源；协议语义更新先改仓库根，再同步本目录适配。
 

@@ -60,6 +60,15 @@ const GUARDS = [
     why: '2026-11-17 Windows 检出把 .sh 写成 CRLF → Linux 上 bad interpreter' },
 
   // ── 扫描器：假绿与字符串字面量（issue #3）────────────────────────────────
+  // ── 扫描器诚实性（v0.28）──────────────────────────────────────────────
+  { id: 'scanner-optional-import-guard', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'optional-import-guard',
+    why: 'v0.28 §12 挑战：可选依赖守卫被误判成 swallowed-exception；降级后必须仍以 INFO 单独上报' },
+  { id: 'scanner-skip-generated', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'SKIPPED_DIRS',
+    why: 'v0.28：build/ 里的陈旧副本让自扫 ERR 从 4 处读成 6 处；跳过生成目录是判据的一部分' },
+  { id: 'scanner-shared-iterator', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'iter_python_files',
+    why: 'v0.28：报告里的扫了 N 个文件必须与真正扫描的集合同源' },
+  { id: 'anchors-staleness-fail-closed', kind: 'present', file: 'python/anchorlaw/anchorlaw/anchors.py', needle: 'Fail-closed',
+    why: 'v0.28 §5.3：读不出年龄必须升级为 stale；方向反了会让人误信已腐烂的边界' },
   { id: 'scanner-no-scan-marker', kind: 'present', file: 'python/anchorlaw/anchorlaw/cli.py', needle: 'NO_SCAN',
     why: 'issue #3：零文件被解析却报 [PASS] —— 假绿是本仓库反复修的失效形态' },
   { id: 'scanner-comment-mask', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '_comment_mask',

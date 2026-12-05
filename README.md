@@ -51,7 +51,7 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 | Component | Where | State |
 |-----------|-------|-------|
-| **Spec** | `spec/protocol-v0.27.md` | Language-agnostic code-verification protocol (current) |
+| **Spec** | `spec/protocol-v0.28.md` | Language-agnostic code-verification protocol (current) |
 | **Python** | `python/anchorlaw-scanner` + `python/anchorlaw` | Scanner (verified) + anchors/noise/CLI (experimental) — the DSH tool backend |
 | **TypeScript** | `typescript/anchorlaw-scanner` | TS/JS scanner (in development) |
 
@@ -72,6 +72,8 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 > **Versioning.** `X.Y` is the protocol spec version — one frozen file per version under `spec/`, and it changes only when the normative text changes. A third digit `Z` is a **FIX release**: it ships fixes to the implementations or the host adaptation and never creates a new spec file. So `0.26.1` is a fix on top of `0.26`, and an upgrade in the protocol is `0.26` → `0.27`.
 
+> **v0.28.0 (2026-12-05):** Scanner honesty pass — the four defects the reference implementation reported against its own sources. ① **Staleness is fail-closed** (§5.3): an `@i_dont_know` whose age cannot be established — no `created_at`, or a value that does not parse — now counts as stale instead of fresh. The clause exists to escalate uncertainty, so treating missing data as "recently declared" let a rotted boundary keep reporting `healthy`. ② **Optional-dependency guards are not swallowed exceptions** (§6.3, §12 challenge accepted): `try: import x` + `except ImportError: pass` reports as `optional-import-guard` (INFO). The exemption is narrow on purpose — ImportError family only, the guarded block must start with an import, the body must be exactly `pass`; a `pass` that swallows anything else stays P1 at ERROR. ③ **Scan scope excludes generated directories** (`build`, `dist`, `__pycache__`, `node_modules`, `.venv`, `venv`, `.git`); a stale `build/lib` copy had doubled the self-scan ERR count, so a four-site backlog read as six, and the reporter now shares the same iterator so its "scanned N files" cannot drift from what was actually parsed. ④ The two remaining swallows in the reference implementation now report what they dropped (`_load_anchors_from_project`, `_collect_record_store`) instead of discarding it, because both changed a downstream verdict silently. The reference self-scan is now ERR=0 over its own sources (was 6, of which 2 were stale duplicates). Verified: 117 tests, five new cases pinning the narrow exemption plus two pinning fail-closed staleness, and the known-regression gate at 37 guards.
+>
 > **v0.27.3 (2026-12-05):** FIX release — let the POSIX gate find its interpreter. On a PEP 668 host (Debian/Ubuntu/Deepin) the system Python refuses `pip install`, so the previous workaround was to export `PYTHONPATH` by hand; a forgotten export silently turned segments 1–3 red for the wrong reason. Both POSIX scripts now call `pick_python()`, which prefers `$REPO/.venv/bin/python` when that interpreter can actually import `anchorlaw` and `anchorlaw_scanner`, and otherwise falls back to `python3`/`python` so a genuinely missing install still reports FAIL instead of hiding behind a broken venv. `python3-venv` is installed on the host, and the documented bootstrap is now `python3 -m venv .venv && .venv/bin/python -m pip install -e python/anchorlaw-scanner -e python/anchorlaw pytest`, after which `bash dsh/scripts/selfcheck.sh` is green with no environment variables at all (verified on this host: eight segments, 110 tests).
 >
 > **v0.27.2 (2026-12-05):** FIX release — POSIX twins for the gate chain and the installer, plus a false negative in the previous fix. The primary host moved to Linux, where `pwsh` no longer exists: `selfcheck.ps1` and `install.ps1` were the only implementations, so the entire self-verification chain and the installer went dead (the Python packages could not even be installed). ① `dsh/scripts/selfcheck.sh` reimplements the eight segments as a **dispatcher**: the enforcers stay `tests/*.mjs` and `tests/*.py`, with the same fail-closed contract (a gate exit 2 is FAIL), the same `DSH_SKIP_PRESET_AUDIT` / `DSH_SKIP_PROMPT_VAR_AUDIT` switches, exit codes 0/1/2, `--only N,N` for single-segment reruns, and `DSH_REQUIRE_USER_SKILLS=1` to turn the skills warning into a failure. Layout is judged by `app.asar` inside `DSH_INSTALL_DIR`, never by `DSH_NODE_EXECUTABLE` existing — a source-checkout session exports that too, so judging by it always mis-detects Desktop. ② `dsh/scripts/install.sh` mirrors the installer's six steps (schema gate → bundle verify → preset-row gate that refuses to install → skills → per-profile selection and global mount → summary), delegating all JSON/YAML surgery to `dsh_install_helper.py` so no shell quoting can corrupt a manifest; it writes the identity manifest without a BOM, stashes `!!js` before the patch round-trip, and falls back to writing the bundle triples plus a symlink when the `dsh` CLI is absent or the profile is `desktop`. ③ Both JavaScript gates no longer default to `D:\git\deepseek-harness`; they discover the checkout from `DSH_INSTALL_DIR`, `~/apps/dsh-src`, `~/git/deepseek-harness` and the sibling directory, and probe POSIX install paths. ④ `.gitattributes` now pins `*.py`, `*.mjs`, `*.js`, `*.json`, `*.md` to LF and `*.ps1` to CRLF — three files in the working tree had already been rewritten to CRLF with zero content difference. ⑤ **Bug in v0.26.2 fixed**: `[NO SCAN]` fired on a project whose files are all clean, because the count came from `scan_directory` results, which only holds files that produced a finding; the count is now derived independently, and `report`/`check` both report files actually parsed. Verified on Linux: eight segments green, 110 tests, `install.sh` writing 11 skills into `~/.dsh/skills` and mounting both profiles, and an injection test proving the new POSIX guard fires when `pwsh` is wired back in.
@@ -157,7 +159,7 @@ anchorlaw/
 │   ├── scripts/                   # install.ps1 / selfcheck.ps1
 │   └── AGENTS.md                  # DSH maintenance entry
 ├── spec/
-│   └── protocol-v0.27.md          # Language-neutral protocol (current)
+│   └── protocol-v0.28.md          # Language-neutral protocol (current)
 ├── python/                        # Protocol implementation (DSH tool backend)
 │   ├── anchorlaw-scanner/         # Standalone scanner (Level 1, VERIFIED)
 │   └── anchorlaw/                 # Anchors / noise / CLI (Level 2-4, EXPERIMENTAL)
@@ -184,8 +186,8 @@ Start a discussion on [GitHub Discussions]() or open an issue with your findings
 
 ## References
 
-- [Protocol Specification v0.18](spec/protocol-v0.27.md)
-- Degraded Verification: [§9 of the spec](spec/protocol-v0.27.md#9-degraded-verification-v03-draft)
+- [Protocol Specification v0.18](spec/protocol-v0.28.md)
+- Degraded Verification: [§9 of the spec](spec/protocol-v0.28.md#9-degraded-verification-v03-draft)
 - [Materialist Practice Theory](https://github.com/unknowbug/anchorlaw/wiki) — the philosophical foundation
 
 ---

@@ -51,7 +51,7 @@ Judge 驱动四段流水线人格（协议 §15.4）：输入契约 → 实施�
 
 | 组件 | 位置 | 状态 |
 |------|------|------|
-| **协议正文** | `spec/protocol-v0.27.md` | 语言无关代码验证协议（当前版） |
+| **协议正文** | `spec/protocol-v0.28.md` | 语言无关代码验证协议（当前版） |
 | **Python** | `python/anchorlaw-scanner` + `python/anchorlaw` | 扫描器（已验证）+ 锚点/噪声/CLI（实验性）——DSH 工具后端 |
 | **TypeScript** | `typescript/anchorlaw-scanner` | TS/JS 扫描器（开发中） |
 
@@ -72,6 +72,8 @@ Judge 驱动四段流水线人格（协议 §15.4）：输入契约 → 实施�
 
 > **版本号约定**：`X.Y` 是**协议规范版本**——`spec/` 下一版一文件、只有正文实质改动才变；第三位 `Z` 是 **FIX 发布版**——只发实现或宿主适配的修复，**绝不新建规范文件**。所以 `0.26.1` 是叠在 `0.26` 上的修复，而协议升级是 `0.26` → `0.27`。
 
+> **v0.28.0（2026-12-05）：** 扫描器诚实性整改——参考实现对着自己的源码报出来的四个缺陷。① **staleness 改为 fail-closed**（§5.3）：读不出年龄的 `@i_dont_know`（没有 `created_at`，或值解析不了）现在算**过期**而不是新鲜。这条款是为了让不确定性升级；把"缺数据"当成"刚声明"会让一条已经腐烂的边界一直报 `healthy`。② **可选依赖守卫不算吞异常**（§6.3，§12 挑战成立）：`try: import x` + `except ImportError: pass` 上报为 `optional-import-guard`（INFO）。豁免故意写得窄——只认 ImportError 家族、被保护的块必须以 import 开头、体必须恰好是 `pass`；吞别的东西的 `pass` 仍是 ERROR 级 P1。③ **扫描范围排除生成目录**（`build`、`dist`、`__pycache__`、`node_modules`、`.venv`、`venv`、`.git`）：`build/lib` 里的陈旧副本曾把自扫 ERR 从 4 处放大成 6 处；报告里的"扫了 N 个文件"现在与真正解析的集合同源，不会再漂移。④ 参考实现里剩下的两处吞异常改为**报告它丢了什么**（`_load_anchors_from_project`、`_collect_record_store`），因为这两处都会静默改变下游结论。参考实现对自身源码的自扫现在是 **ERR=0**（原为 6，其中 2 条是陈旧副本）。验证：117 测试（新增 5 例锁定窄豁免 + 2 例锁定 fail-closed staleness）、已知回归门禁 37 条。
+>
 > **v0.27.3（2026-12-05）：** FIX 发布——让 POSIX 门禁自己找到解释器。PEP 668 托管的机器（Debian/Ubuntu/Deepin）上系统 Python 拒绝 `pip install`，此前的变通是手工导出 `PYTHONPATH`；忘了导，第 1–3 段就会因为**错误的原因**变红。两个 POSIX 脚本现在都调用 `pick_python()`：优先用 `$REPO/.venv/bin/python`（前提是它**真的能**导入 `anchorlaw` 与 `anchorlaw_scanner`），否则回退 `python3`/`python`——这样"确实没装"仍然如实报 FAIL，而不是躲在坏 venv 后面。宿主已装 `python3-venv`，标准引导流程固化为 `python3 -m venv .venv && .venv/bin/python -m pip install -e python/anchorlaw-scanner -e python/anchorlaw pytest`，之后 `bash dsh/scripts/selfcheck.sh` **不需要任何环境变量**即为绿（本机实测：八段、110 测试）。
 >
 > **v0.27.2（2026-12-05）：** FIX 发布——门禁链与安装器的 POSIX 孪生，外加修掉上一版引入的一个假阴性。主力宿主迁到 Linux，那里**没有 `pwsh`**：`selfcheck.ps1` 与 `install.ps1` 是唯一实现，于是整条 self-verification 链路和安装器一起死掉（连 Python 包都装不上）。① `dsh/scripts/selfcheck.sh` 以**调度器**形式重做八段：执法者仍是 `tests/*.mjs` 与 `tests/*.py`，契约照旧 fail-closed（门禁 exit 2 按 FAIL）、同名 `DSH_SKIP_PRESET_AUDIT` / `DSH_SKIP_PROMPT_VAR_AUDIT`、退出码 0/1/2、`--only N,N` 单段复跑、`DSH_REQUIRE_USER_SKILLS=1` 把技能缺失从 WARN 升为 FAIL。布局判据是 `DSH_INSTALL_DIR` 里有没有 `app.asar`，**绝不**用 `DSH_NODE_EXECUTABLE` 是否存在来判断——源码会话也会导出它，据此判必然把 checkout 误判成 Desktop。② `dsh/scripts/install.sh` 与 ps1 六步同构（schema 门禁 → bundle 校验 → preset 行门禁不过就拒绝安装 → 技能 → 逐 profile 选中与全局挂载 → 汇总），所有 JSON/YAML 手术委托 `dsh_install_helper.py`，shell 引号碰不到清单内容；身份清单无 BOM、补丁往返前先 stash `!!js`、`dsh` CLI 缺失或 `desktop` 时改为直接写 bundle 三件套 + 符号链接。③ 两个 JS 门禁不再把 `D:\git\deepseek-harness` 当默认值，改为从 `DSH_INSTALL_DIR`、`~/apps/dsh-src`、`~/git/deepseek-harness` 与兄弟目录探测，并覆盖 POSIX 安装路径。④ `.gitattributes` 扩到 `*.py`/`*.mjs`/`*.js`/`*.json`/`*.md` 钉 LF、`*.ps1` 钉 CRLF——工作区里已经有三份文件被整份改成 CRLF 且零真实内容差异。⑤ **修掉 v0.26.2 的 bug**：`[NO SCAN]` 会在"文件都干净"的项目上误报，因为计数来自 `scan_directory` 的结果，而那里只保留"产生了 finding"的文件；现在独立统计实际解析的文件数，`report` 与 `check` 都报真实扫描数。Linux 实测：八段全绿、110 测试通过、`install.sh` 把 11 个技能写进 `~/.dsh/skills` 并挂载两个 profile，另用注入测试证明新 POSIX 守卫在有人把 `pwsh` 接回去时会红。
@@ -157,7 +159,7 @@ anchorlaw/
 │   ├── scripts/                   # install.ps1 / selfcheck.ps1
 │   └── AGENTS.md                  # DSH 维护入口
 ├── spec/
-│   └── protocol-v0.27.md          # 语言无关协议（当前版）
+│   └── protocol-v0.28.md          # 语言无关协议（当前版）
 ├── python/                        # 协议实现（DSH 工具后端）
 │   ├── anchorlaw-scanner/         # 独立扫描器（Level 1, 已验证）
 │   └── anchorlaw/                 # 锚点 / 噪声 / CLI（Level 2-4, 实验性）
@@ -184,8 +186,8 @@ anchorlaw/
 
 ## 参考
 
-- [协议规范 v0.18](spec/protocol-v0.27.md)
-- 降级验证：[协议 §9](spec/protocol-v0.27.md#9-degraded-verification-v03-draft)
+- [协议规范 v0.18](spec/protocol-v0.28.md)
+- 降级验证：[协议 §9](spec/protocol-v0.28.md#9-degraded-verification-v03-draft)
 - 唯物实践论方法论——本协议的哲学基础
 
 ---

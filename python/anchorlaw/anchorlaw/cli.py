@@ -64,11 +64,8 @@ def _count_scannable_files(path: Path) -> int:
     """
     if path.is_file():
         return 1 if path.suffix == ".py" else 0
-    return sum(
-        1
-        for candidate in path.rglob("*.py")
-        if not any(part.startswith(".") for part in candidate.parts)
-    )
+    from anchorlaw_scanner.scanner import iter_python_files
+    return sum(1 for _ in iter_python_files(str(path)))
 
 
 def _cmd_check(args):

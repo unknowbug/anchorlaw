@@ -146,6 +146,27 @@ class TestHealthStates:
         _make_stale(get_anchors(anchor_old))
         assert get_anchors(anchor_old).health == "stale_unknown"
 
+    def test_unknown_without_timestamp_escalates(self):
+        """v0.28 fail-closed：不知道多久没更新 ≠ 刚刚更新过。"""
+        _registry.clear()
+
+        @pract_idk("no timestamp")
+        def anchor_no_ts():
+            return 1
+
+        get_anchors(anchor_no_ts).unknowns[0].created_at = ""
+        assert get_anchors(anchor_no_ts).health == "stale_unknown"
+
+    def test_unknown_with_unparsable_timestamp_escalates(self):
+        _registry.clear()
+
+        @pract_idk("bad timestamp")
+        def anchor_bad_ts():
+            return 1
+
+        get_anchors(anchor_bad_ts).unknowns[0].created_at = "not-a-date"
+        assert get_anchors(anchor_bad_ts).health == "stale_unknown"
+
     def test_fresh_unknown_not_stale(self):
         _registry.clear()
 

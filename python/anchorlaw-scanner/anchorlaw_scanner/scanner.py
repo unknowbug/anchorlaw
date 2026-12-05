@@ -19,6 +19,7 @@ Maturity: VERIFIED — tested on real projects, 0 false positives in initial run
 import ast
 import os
 import re
+import warnings
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
@@ -34,6 +35,7 @@ class PatternType(Enum):
     TRIVIAL_TEST = auto()
     SOURCE_ARTIFACT_MISSING = auto()  # §5.5 v0.7 Source Artifact Requirement
     PARSE_ERROR = auto()  # tool-level marker (v0.17): unparseable file, NOT a P1-P6 pattern
+    OPTIONAL_IMPORT_GUARD = auto()  # §12 challenge (v0.28): optional-dependency guard
 
     @property
     def label(self) -> str:
@@ -46,6 +48,7 @@ class PatternType(Enum):
             PatternType.TRIVIAL_TEST: "trivial-test",
             PatternType.SOURCE_ARTIFACT_MISSING: "source-artifact-missing",
             PatternType.PARSE_ERROR: "parse-error",
+            PatternType.OPTIONAL_IMPORT_GUARD: "optional-import-guard",
         }[self]
 
     @property
@@ -60,6 +63,7 @@ class PatternType(Enum):
             PatternType.TRIVIAL_TEST: "warning",
             PatternType.SOURCE_ARTIFACT_MISSING: "warning",
             PatternType.PARSE_ERROR: "info",
+            PatternType.OPTIONAL_IMPORT_GUARD: "info",
         }[self]
 
     @property
@@ -91,6 +95,10 @@ class PatternType(Enum):
                 "source references a verification record with no on-disk artifact. "
                 "§5.5 v0.7: the record (command + output summary) must exist under "
                 ".investigations/ or .artifacts/ to be reproducible.",
+            PatternType.OPTIONAL_IMPORT_GUARD:
+                "Optional-dependency guard: a failing import is tolerated on purpose. "
+                "Confirm the missing module really has a documented degraded path — if the "
+                "feature just silently disappears, record that boundary with @anchor.i_dont_know.",
         }[self]
 
 
@@ -120,6 +128,39 @@ class DefensivePattern:
             f"  code: {self.code_snippet}\n"
             f"  suggestion: {self.suggestion}"
         )
+
+
+def _handler_catches_import_error(handler: ast.ExceptHandler) -> bool:
+    """True when the handler catches only ImportError / ModuleNotFoundError."""
+    caught = handler.type
+    if caught is None:
+        return False
+    items = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+    names = []
+    for item in items:
+        if isinstance(item, ast.Name):
+            names.append(item.id)
+        elif isinstance(item, ast.Attribute):
+            names.append(item.attr)
+        else:
+            return False
+    if not names:
+        return False
+    return all(name in ("ImportError", "ModuleNotFoundError") for name in names)
+
+
+def _is_optional_import_guard(handler: ast.ExceptHandler, try_node: ast.Try) -> bool:
+    """§12 challenge (v0.28): is this the documented optional-dependency guard?
+
+    Signature: the guarded block starts with an import, the handler catches only
+    ImportError-family exceptions, and its body is exactly `pass`. Narrow on purpose —
+    a `pass` that swallows an OSError or a bare Exception stays a swallowed exception.
+    """
+    if not try_node.body:
+        return False
+    if not isinstance(try_node.body[0], (ast.Import, ast.ImportFrom)):
+        return False
+    return _handler_catches_import_error(handler)
 
 
 # ---------------------------------------------------------------------------
@@ -176,7 +217,7 @@ class _DefensiveVisitor(ast.NodeVisitor):
 
     def visit_Try(self, node: ast.Try):
         for handler in node.handlers:
-            self._check_except_handler(handler)
+            self._check_except_handler(handler, node)
         self.generic_visit(node)
 
     def visit_If(self, node: ast.If):
@@ -199,11 +240,21 @@ class _DefensiveVisitor(ast.NodeVisitor):
 
     # ---- private checkers ----
 
-    def _check_except_handler(self, handler: ast.ExceptHandler):
+    def _check_except_handler(self, handler: ast.ExceptHandler, try_node: ast.Try):
         """Check for swallowed or bare exceptions."""
         # Bare except
         if handler.type is None:
             self._add(PatternType.BARE_EXCEPT, handler)
+            return
+
+        # §12 challenge (v0.28): `try: import x` + `except ImportError: pass` is the
+        # documented optional-dependency guard. Nothing was attempted and there is no
+        # failure to handle, so calling it a swallowed exception is a false positive.
+        # Only the combination counts: ImportError-family handler, guarded block starts
+        # with an import, body is exactly `pass`.
+        if (len(handler.body) == 1 and isinstance(handler.body[0], ast.Pass)
+                and _is_optional_import_guard(handler, try_node)):
+            self._add(PatternType.OPTIONAL_IMPORT_GUARD, handler)
             return
 
         # Swallowed: body is just 'pass'
@@ -487,8 +538,15 @@ def _load_anchors_from_project(scanned_dir: str) -> None:
         # the anchored function, e.g. _anchor_parse_json_robust → parse_json_robust
         for match in re.finditer(r"def _anchor_(\w+)\s*\(", content):
             _KNOWN_ANCHORED.add(match.group(1))
-    except Exception:
-        pass  # Best-effort only
+    except (OSError, UnicodeDecodeError) as error:
+        # Dropping registrations silently turns into MISSING_ANCHOR false warnings
+        # downstream, so the failure has to be visible (v0.28 self-scan fix).
+        warnings.warn(
+            f"anchorlaw: cannot read out-of-line anchor file {anchor_file}: {error}; "
+            "functions registered there will be reported as unanchored",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
 
 def _get_decorator_name(decorator: ast.expr) -> Optional[str]:
@@ -644,6 +702,7 @@ def _collect_record_store(dir_path: str) -> str:
     verification records that `source` references must be findable here
     (§5.5 v0.7 Source Artifact Requirement)."""
     parts = []
+    skipped = 0
     for sub in (".investigations", ".artifacts"):
         store_dir = Path(dir_path) / sub
         if store_dir.is_dir():
@@ -652,7 +711,16 @@ def _collect_record_store(dir_path: str) -> str:
                     try:
                         parts.append(f.read_text(encoding="utf-8", errors="ignore"))
                     except OSError:
-                        pass
+                        skipped += 1
+    if skipped:
+        # An unreadable record makes a valid `source=` look unbacked — a false WARN
+        # that cannot be attributed without this line (v0.28 self-scan fix).
+        warnings.warn(
+            f"anchorlaw: {skipped} verification record file(s) under {dir_path} were "
+            "unreadable; source= references may be reported as missing",
+            RuntimeWarning,
+            stacklevel=2,
+        )
     return "\n".join(parts)
 
 
@@ -690,6 +758,33 @@ def _scan_source_artifact_references(
     return findings
 
 
+# Generated / vendored directories. Scanning them turns stale duplicates into phantom
+# findings — 2026-12-05: python/anchorlaw/build/lib held an older copy of anchors.py and
+# doubled the self-scan ERR count, which made a 4-site backlog read as 6.
+SKIPPED_DIRS = {"build", "dist", "__pycache__", "node_modules", ".venv", "venv", ".git"}
+
+
+def iter_python_files(dir_path: str, recursive: bool = True):
+    """Yield exactly the Python files scan_directory would parse.
+
+    Shared with the reporter so a "scanned N files" count cannot disagree with what was
+    actually scanned (v0.26.2/v0.27.2 lesson).
+    """
+    base = Path(dir_path)
+    candidates = base.rglob("*.py") if recursive else base.iterdir()
+    for candidate in candidates:
+        if candidate.suffix != ".py" or not candidate.is_file():
+            continue
+        try:
+            relative = candidate.relative_to(base)
+        except ValueError:
+            relative = Path(candidate.name)
+        parents = relative.parts[:-1]
+        if any(part in SKIPPED_DIRS or part.startswith(".") for part in parents):
+            continue
+        yield candidate
+
+
 def scan_directory(dir_path: str, recursive: bool = True) -> Dict[str, List[DefensivePattern]]:
     """Recursively scan a directory for defensive patterns in Python files.
 
@@ -703,12 +798,7 @@ def scan_directory(dir_path: str, recursive: bool = True) -> Dict[str, List[Defe
     record_store = _collect_record_store(dir_path)
 
     results = {}
-    base = Path(dir_path)
-
-    if recursive:
-        py_files = list(base.rglob("*.py"))
-    else:
-        py_files = [p for p in base.iterdir() if p.suffix == ".py"]
+    py_files = list(iter_python_files(dir_path, recursive))
 
     for py_file in py_files:
         # Skip hidden and test dirs
