@@ -27,9 +27,15 @@ def _cpp_scan_dir(dir_path: str, recursive: bool, lang: str = "cpp") -> dict:
     files = list(base.rglob("*")) if recursive else list(base.iterdir())
     results = {}
     for f in files:
-        if f.suffix.lower() not in suffixes:
+        if not f.is_file() or f.suffix.lower() not in suffixes:
             continue
-        if any(part.startswith(".") for part in f.parts):
+        # Relative parts only: an absolute path check skipped the entire tree whenever an
+        # ancestor was a dot-directory (2026-12-08, same defect as scan_directory's).
+        try:
+            relative = f.relative_to(base)
+        except ValueError:
+            relative = Path(f.name)
+        if any(part.startswith(".") for part in relative.parts):
             continue
         results[str(f)] = scan_cpp_file(str(f))
     return results

@@ -59,3 +59,31 @@ def test_generated_dirs_are_not_scanned(tmp_path):
 
     scanned = {p.name for p in iter_python_files(str(tmp_path))}
     assert scanned == {"real.py"}
+
+
+def test_project_under_hidden_ancestor_is_scanned(tmp_path):
+    """A project living under a dot-directory must still be scanned.
+
+    2026-12-08: scan_directory filtered on *absolute* path parts, so with
+    TMPDIR=/home/x/.openclaw/tmp every scan returned {} and the suite only noticed
+    when the temporary directory itself moved. Filtering must be relative to the
+    scan root.
+    """
+    from anchorlaw_scanner.scanner import scan_directory
+
+    hidden = tmp_path / ".openclaw" / "tmp" / "proj"
+    hidden.mkdir(parents=True)
+    (hidden / "a.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+
+    results = scan_directory(str(hidden))
+    assert any("a.py" in key for key in results), "dot-ancestor project was skipped"
+
+
+def test_hidden_file_at_root_is_still_skipped(tmp_path):
+    """Relative filtering must not lose the original intent: dotfiles are skipped."""
+    from anchorlaw_scanner.scanner import iter_python_files
+
+    (tmp_path / ".hidden.py").write_text("def h():\n    return 1\n", encoding="utf-8")
+    (tmp_path / "visible.py").write_text("def v():\n    return 1\n", encoding="utf-8")
+
+    assert {p.name for p in iter_python_files(str(tmp_path))} == {"visible.py"}

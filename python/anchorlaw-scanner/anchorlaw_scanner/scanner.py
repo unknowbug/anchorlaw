@@ -779,8 +779,11 @@ def iter_python_files(dir_path: str, recursive: bool = True):
             relative = candidate.relative_to(base)
         except ValueError:
             relative = Path(candidate.name)
-        parents = relative.parts[:-1]
-        if any(part in SKIPPED_DIRS or part.startswith(".") for part in parents):
+        # Relative parts only, and the filename counts: a project under any dot-directory
+        # (e.g. TMPDIR=/home/x/.openclaw/tmp) must still be scanned, while `.hidden.py`
+        # and `.hidden/` stay skipped (2026-12-08: the absolute-path check used to skip
+        # the whole tree whenever an ancestor happened to be hidden).
+        if any(part in SKIPPED_DIRS or part.startswith(".") for part in relative.parts):
             continue
         yield candidate
 
@@ -801,9 +804,10 @@ def scan_directory(dir_path: str, recursive: bool = True) -> Dict[str, List[Defe
     py_files = list(iter_python_files(dir_path, recursive))
 
     for py_file in py_files:
-        # Skip hidden and test dirs
-        if any(part.startswith(".") for part in py_file.parts):
-            continue
+        # No extra skip here: iter_python_files already filtered generated directories
+        # and hidden *relative* segments. The old check tested absolute path parts, so a
+        # project living under any dot-directory (e.g. TMPDIR=/home/x/.openclaw/tmp) was
+        # skipped in its entirety — every scan returned nothing (2026-12-08).
         try:
             patterns = scan_file(str(py_file))
             try:
@@ -816,8 +820,11 @@ def scan_directory(dir_path: str, recursive: bool = True) -> Dict[str, List[Defe
             if patterns:
                 results[str(py_file)] = patterns
         except Exception as e:
+            # §6.3: a file the tool could not analyse is a tool-level PARSE_ERROR (INFO),
+            # never a P1-P6 defensive pattern — labelling it swallowed-exception inflated
+            # the ERR count with the tool's own failure (v0.17 fixed SyntaxError the same way).
             results[str(py_file)] = [DefensivePattern(
-                pattern_type=PatternType.SWALLOWED_EXCEPTION,
+                pattern_type=PatternType.PARSE_ERROR,
                 file_path=str(py_file),
                 line_number=0,
                 code_snippet="",

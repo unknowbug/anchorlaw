@@ -105,6 +105,9 @@ const GUARDS = [
     why: "2026-12-05：门禁曾把 DSH_CHECKOUT 默认写死 Windows 路径，Linux 上必然 exit 2" },
   { id: "posix-homedir", kind: "present", file: "dsh/tests/audit_prompt_variables.mjs", needle: "homedir",
     why: "同一处：不引入 homedir 就只能写死某个平台的 home" },
+  // 绝对 parts 判隐藏目录会把整树跳过（2026-12-08：TMPDIR 在点目录下时全量 0 结果）
+  { id: 'scanner-relative-hidden-filter', kind: 'absent', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', pattern: 'for part in py_file\\.parts',
+    why: 'v0.28.1：隐藏判定必须相对扫描根；用绝对 parts 会跳过整个项目' },
 ]
 
 const failures = []
