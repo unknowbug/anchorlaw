@@ -30,7 +30,7 @@ const GUARDS = [
     why: '2026-10-17 该键已从 dsh-tool-subagent 移除；Schemastery 静默忽略 → 死配置' },
   { id: 'list-agents-subpath', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: 'tool-subagent-control/list-agents',
     why: '2026-10-24 上游删除该 subpath 导出（ERR_PACKAGE_PATH_NOT_EXPORTED）' },
-  { id: 'engines-dsh-declared', kind: 'present', file: 'dsh/package.json', needle: '"dsh": "^0.2.0"',
+  { id: 'engines-dsh-declared', kind: 'present', file: 'dsh/package.json', needle: '"dsh": ">=0.2.0 <0.4.0"',
     why: '2026-10-24 不兼容 harness 必须 fail-closed，而不是在错误 API 上静默加载' },
   { id: 'desktop-profile-branch', kind: 'present', file: 'dsh/scripts/install.ps1', needle: "-ieq 'desktop'",
     why: '2026-11-13 CLI 按名字拒绝 desktop profile；install.ps1 必须自带直装分支' },
