@@ -108,6 +108,13 @@ const GUARDS = [
   // 绝对 parts 判隐藏目录会把整树跳过（2026-12-08：TMPDIR 在点目录下时全量 0 结果）
   { id: 'scanner-relative-hidden-filter', kind: 'absent', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', pattern: 'for part in py_file\\.parts',
     why: 'v0.28.1：隐藏判定必须相对扫描根；用绝对 parts 会跳过整个项目' },
+  // 2026-12-12：这四行从建 preset 起就漏抄（git log -S 全 0），补上后不得再悄悄消失
+  { id: 'preset-document-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-document',
+    why: 'v0.28.3：document 工具行；丢了 office 技能就没有 document_* 工具' },
+  { id: 'preset-time-context-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-time-context',
+    why: 'v0.28.3：时间上下文行；丢了模型看不到当前时间' },
+  { id: 'gate-workspace-gap', kind: 'present', file: 'dsh/tests/audit_preset_rows.mjs', needle: 'workspacePackageDir',
+    why: 'v0.28.3：区分"checkout 已构建但未安装"(WARN) 与"上游改名/移除"(FAIL)；去掉它会让打包缺口误判成事故' },
 ]
 
 const failures = []

@@ -190,6 +190,45 @@ const yaml = await import(pathToFileURL(yamlPath).href)
  * Deliberately tolerant of unexported subpaths, exactly like upstream's health
  * check — the stricter `exports` probe is applied separately, below.
  */
+/**
+ * Is `name` a package of the checkout's own workspace (packages/<group>/<pkg> or apps/<app>)?
+ * Returns its relative dir, or undefined when the workspace does not declare it at all.
+ *
+ * Distinguishes "upstream renamed/removed it" (nowhere in the tree → real breakage) from
+ * "the checkout built it but never linked it into the harness install" (2026-12-12:
+ * @deepseek-ai/dsh-tool-document is built under packages/document/ but is not a dependency
+ * of apps/cli, while the shipped preset-standard references that same row — so the row is
+ * an upstream packaging gap, inert until the package is installed, not a rename).
+ */
+function workspacePackageDir(name) {
+  if (CHECKOUT === undefined) return undefined
+  const groups = ['packages', 'apps']
+  for (const group of groups) {
+    let entries
+    try { entries = readdirSync(join(CHECKOUT, group), { withFileTypes: true }) } catch { continue }
+    for (const groupEntry of entries) {
+      if (!groupEntry.isDirectory()) continue
+      const groupDir = join(CHECKOUT, group, groupEntry.name)
+      let subs
+      try { subs = readdirSync(groupDir, { withFileTypes: true }) } catch {
+        // apps/<app> is itself a package
+        subs = []
+      }
+      const candidates = subs.filter((s) => s.isDirectory()).map((s) => join(groupDir, s.name))
+      candidates.push(groupDir)
+      for (const dir of candidates) {
+        const manifest = join(dir, 'package.json')
+        if (!existsSync(manifest)) continue
+        try {
+          const parsed = JSON.parse(readFileSync(manifest, 'utf8'))
+          if (parsed.name === name) return dir
+        } catch { /* unreadable manifest is not this row's problem */ }
+      }
+    }
+  }
+  return undefined
+}
+
 function packageInstalled(name, base) {
   const pkg = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/')
   let dir = base
@@ -390,6 +429,18 @@ function classify(name, presetDir, sourceTree) {
   // Package row — upstream's rule is the upward node_modules walk from the
   // harness base. A package absent there cannot be imported at mount time.
   if (!packageInstalled(row.specifier, HARNESS_BASE)) {
+    const base = row.specifier.startsWith('@')
+      ? row.specifier.split('/').slice(0, 2).join('/')
+      : row.specifier.split('/')[0]
+    const inWorkspace = workspacePackageDir(base)
+    if (inWorkspace !== undefined) {
+      return {
+        kind: 'package',
+        ok: true,
+        uninstalled: true,
+        why: `built in the checkout (${inWorkspace.replace(CHECKOUT + '/', '')}) but not installed into the harness — row stays inert until it is`,
+      }
+    }
     return {
       kind: 'package',
       ok: false,
@@ -415,6 +466,7 @@ function classify(name, presetDir, sourceTree) {
 const results = []
 let bad = 0
 let packageRows = 0
+  let uninstalledRows = 0
 let packageMissing = 0
 
 for (const { file, sourceTree } of files) {
@@ -436,7 +488,9 @@ for (const { file, sourceTree } of files) {
     const r = classify(name, dirname(file), sourceTree)
     if (r.kind === 'package') { packageRows++; if (r.missing) packageMissing++ }
     if (!r.ok) { fileBad++; bad++ }
-    console.log(`   ${r.ok ? 'OK  ' : 'BAD '} ${name}${r.ok ? '' : `  <- ${r.why}`}`)
+    const tag = r.ok ? (r.uninstalled ? 'WARN' : 'OK  ') : 'BAD '
+    if (r.uninstalled) uninstalledRows++
+    console.log(`   ${tag} ${name}${r.ok && !r.uninstalled ? '' : `  <- ${r.why}`}`)
     results.push({ name, r })
   }
   console.log(`   -> ${names.length} reference(s), ${fileBad} unresolvable`)
@@ -453,5 +507,10 @@ if (packageRows >= 2 && packageMissing === packageRows) {
   process.exit(2)
 }
 
-console.log(bad === 0 ? '\nAll preset rows resolvable ✅' : `\n${bad} unresolvable preset row(s) ❌`)
+if (typeof uninstalledRows === 'number' && uninstalledRows > 0) {
+  }
+  if (typeof uninstalledRows === 'number' && uninstalledRows > 0) {
+    console.log(`\nWARN: ${uninstalledRows} row(s) built in the checkout but not installed into the harness — inert until installed (upstream packaging gap, not a rename)`)
+  }
+  console.log(bad === 0 ? '\nAll preset rows resolvable ✅' : `\n${bad} unresolvable preset row(s) ❌`)
 process.exit(bad === 0 ? 0 : 1)

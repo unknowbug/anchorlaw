@@ -48,6 +48,9 @@
             config:
               maxBytes: 65536
 
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
           # ── shell ───────────────────────────────────────────────────────────────────
 
           - id: tool-bash
@@ -72,6 +75,9 @@
 
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
 
           - id: command-goal
             name: '@deepseek-ai/dsh-command-goal'
@@ -200,8 +206,14 @@
               fetch: false
               searchTimeoutMs: 60000
 
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
 
           # ── anchorlaw toolchain (plugin shipped by this bundle; bare package subpath) ──
 
