@@ -70,6 +70,25 @@ def _print_cpp_results(results: dict) -> None:
         sys.exit(1)
 
 
+NO_SCAN = "[NO SCAN]"
+
+
+def _scanned_count(path: Path, recursive: bool = True) -> int:
+    """How many files the scan actually parsed.
+
+    `len(results)` is the number of files that produced a finding, not the number
+    scanned: a directory whose files are all clean yields `{}`, so `across 0 files`
+    read like "nothing was analysed" — the false-green shape this repository keeps
+    chasing (fixed in anchorlaw/cli.py in 0.27.2, missed here; 2026-12-13). Derive
+    the count independently from the same iterator scan_directory uses.
+    """
+    from anchorlaw_scanner.scanner import iter_python_files
+
+    if path.is_file():
+        return 1 if path.suffix == ".py" else 0
+    return sum(1 for _ in iter_python_files(str(path), recursive))
+
+
 def _cmd_check(args):
     """Scan files/directories for defensive patterns (Python) or
     @anchor annotation-extraction (C++, --lang cpp)."""
@@ -108,7 +127,7 @@ def _cmd_check(args):
             total_patterns += 1
 
     print(f"\n{'-' * 70}")
-    print(f"Total: {total_patterns} defensive patterns (across {len(results)} files)")
+    print(f"Total: {total_patterns} defensive patterns (across {_scanned_count(path, not args.no_recursive)} files)")
 
     all_patterns = []
     for patterns in results.values():
@@ -159,8 +178,11 @@ def _cmd_report(args):
     errors = scan_summary["by_severity"].get("error", 0)
     warnings = scan_summary["by_severity"].get("warning", 0)
 
-    if errors == 0 and warnings == 0:
-        print(f"   [PASS] Code healthy — no defensive patterns detected.")
+    scanned = _scanned_count(path)
+    if scanned == 0:
+        print(f"   {NO_SCAN} no scannable files — the scanner parses .py only")
+    elif errors == 0 and warnings == 0:
+        print(f"   [PASS] Code healthy — {scanned} file(s) scanned, no defensive patterns detected.")
     elif errors >= 5:
         print(f"   [WARN] Excessive defensive patterns — significant dishonest-defense signals.")
     else:
