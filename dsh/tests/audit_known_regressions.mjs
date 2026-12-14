@@ -44,6 +44,10 @@ const GUARDS = [
     why: 'issue #4：apply() 缺 subprocess 即早退，cordis 不保证服务就绪 → 4 个工具静默不注册' },
   { id: 'plugin-python3-fallback', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: "'python', 'python3'",
     why: 'issue #4：麒麟等发行版只有 python3，硬编码 python 会让 4 个工具全失效' },
+  { id: 'plugin-python-import-probe', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: 'import anchorlaw_scanner, anchorlaw',
+    why: '2026-12-14：系统 python 存在但导入不了包 → resolveExecutable 成功后直接缓存，4 个工具全报 ModuleNotFoundError；必须真导入探针后再接受' },
+  { id: 'plugin-workspace-venv', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: "'.venv'",
+    why: '2026-12-14：PEP 668 宿主上仓库 .venv 是唯一可导入环境（self-check 的 pick_python() 早已优先它），插件需同一顺序' },
   { id: 'plugin-optional-call-time', kind: 'present', file: 'dsh/plugins/anchorlaw-tools.js', needle: 'skillsOf',
     why: 'issue #4：可选服务在 apply() 一次性捕获会把"晚发布"固化成永久降级' },
 

@@ -42,27 +42,70 @@ export function apply(ctx, config) {
     return
   }
 
-  // Resolve the interpreter once, trying `python` first (Windows and most
-  // distros) then `python3` — several Linux distributions (Kylin included)
-  // ship no bare `python`, where a hard-coded 'python' would break every
-  // anchorlaw_* tool.
-  let pythonPathPromise
-  function pythonPath() {
-    if (!pythonPathPromise) {
-      pythonPathPromise = (async () => {
+  // Resolve the interpreter once per workspace. Order: the workspace's own
+  // virtualenv (`.venv/bin/python` POSIX, `.venv\Scripts\python.exe` Windows)
+  // then `python` then `python3`. Existence is not enough: a PEP 668 system
+  // `python` often exists but cannot import the packages, and caching it made
+  // every anchorlaw_* tool fail with ModuleNotFoundError even though the repo
+  // had a working .venv (the self-check scripts already prefer .venv through
+  // their pick_python(); the plugin did not). Each candidate is therefore
+  // probed with the real import before it is accepted.
+  const pythonPathPromises = new Map()
+  function candidateInterpreters(cwd) {
+    const list = []
+    if (typeof cwd === 'string' && cwd && cwd !== '.') {
+      list.push(
+        process.platform === 'win32'
+          ? [cwd, '.venv', 'Scripts', 'python.exe'].join('\\')
+          : [cwd, '.venv', 'bin', 'python'].join('/'),
+      )
+    }
+    list.push('python', 'python3')
+    return list
+  }
+  function pythonPath(cwd) {
+    const key = typeof cwd === 'string' && cwd ? cwd : '.'
+    if (!pythonPathPromises.has(key)) {
+      pythonPathPromises.set(key, (async () => {
         const failures = []
-        for (const candidate of ['python', 'python3']) {
+        for (const candidate of candidateInterpreters(cwd)) {
+          let resolved
           try {
-            const resolved = await subprocess.resolveExecutable(candidate)
-            if (resolved) return resolved
+            resolved = await subprocess.resolveExecutable(candidate)
           } catch (error) {
             failures.push(`${candidate}: ${error.message}`)
+            continue
+          }
+          if (!resolved) {
+            failures.push(`${candidate}: not found`)
+            continue
+          }
+          try {
+            const handle = subprocess.spawn({
+              argv: [resolved, '-c', 'import anchorlaw_scanner, anchorlaw'],
+              cwd: key,
+              stdio: {
+                stdin: 'ignore',
+                stdout: { maxBytes: 1024 },
+                stderr: { maxBytes: 16 * 1024 },
+              },
+              graceMs: 5000,
+            })
+            const outcome = await handle.done
+            if (outcome.exitCode === 0) return resolved
+            const detail = readAll(handle.collected.stderr).trim().split('\n').pop() || ''
+            failures.push(`${candidate}: import probe failed (exit ${outcome.exitCode})${detail ? ': ' + detail : ''}`)
+          } catch (error) {
+            failures.push(`${candidate}: import probe error: ${error.message}`)
           }
         }
-        throw new Error(`python interpreter not found (tried python, python3): ${failures.join('; ')}`)
-      })()
+        throw new Error(
+          'no usable python interpreter found (need anchorlaw and anchorlaw_scanner importable; '
+          + `tried workspace .venv, python, python3): ${failures.join('; ')}`,
+        )
+      })())
     }
-    return pythonPathPromise
+    return pythonPathPromises.get(key)
   }
 
   function readAll(reader) {
@@ -79,7 +122,7 @@ export function apply(ctx, config) {
   }
 
   async function runPython(args, cwd) {
-    const py = await pythonPath()
+    const py = await pythonPath(cwd)
     const handle = subprocess.spawn({
       argv: [py].concat(args),
       cwd,
