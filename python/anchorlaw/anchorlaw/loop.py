@@ -86,6 +86,7 @@ def start_ledger(path: Path, criteria_path: Path) -> Dict[str, Any]:
     record = {
         "type": "start",
         "criteria_sha256": criteria_digest(criteria_path),
+        "criteria_path": str(Path(criteria_path).resolve()),
         "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "prev": "",
     }
@@ -113,6 +114,7 @@ def append_record(
     verdict: str,
     precondition_state: str,
     next_action: str,
+    max_iterations: int = 10,
 ) -> Dict[str, Any]:
     """Append one iteration record after the mechanical checks."""
     records = read_ledger(Path(path))
@@ -138,7 +140,7 @@ def append_record(
         raise ValueError("invalid iteration record: " + "; ".join(messages))
     # Also reject a record that would immediately violate the loop rules.
     prospective = records + [record]
-    ok, messages = check_ledger(Path(path), max_iterations=10**9, _records=prospective)
+    ok, messages = check_ledger(Path(path), max_iterations=max_iterations, _records=prospective)
     if not ok:
         raise ValueError("record would violate §15.7: " + "; ".join(messages))
     with Path(path).open("a", encoding="utf-8") as fh:
@@ -187,7 +189,14 @@ def check_ledger(
         start = _start_record(records)
     except ValueError as exc:
         return False, [str(exc)]
+    if start.get("prev") != "":
+        messages.append("start record prev must be empty")
     criteria_sha256 = start["criteria_sha256"]
+
+    if criteria_path is None:
+        stored = start.get("criteria_path")
+        if isinstance(stored, str) and stored:
+            criteria_path = Path(stored)
 
     if criteria_path is not None:
         try:

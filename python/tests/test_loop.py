@@ -1,4 +1,4 @@
-"""Tests for the self-loop ledger (§15.7, protocol v0.29)."""
+"""Tests for the self-loop ledger (§15.7, protocol v1.0)."""
 
 import json
 
@@ -116,3 +116,62 @@ def test_confirmed_is_not_a_loop_verdict(tmp_path):
 def test_digest_is_stable(tmp_path):
     criteria = _criteria(tmp_path)
     assert criteria_digest(criteria) == criteria_digest(criteria)
+
+
+def test_no_progress_and_blocked_verdicts_cannot_continue(tmp_path):
+    ledger, _ = _start(tmp_path)
+    with pytest.raises(ValueError, match="no-progress must not continue"):
+        append_record(ledger, "C1", "a", "e1", "no-progress", "ok", "continue")
+    with pytest.raises(ValueError, match="blocked must not continue"):
+        append_record(ledger, "C1", "a", "e1", "blocked", "ok", "continue")
+
+
+def test_same_evidence_on_different_criteria_is_allowed(tmp_path):
+    ledger, _ = _start(tmp_path)
+    append_record(ledger, "C1", "a", "e1", "unsatisfied", "ok", "continue")
+    append_record(ledger, "C2", "b", "e1", "unsatisfied", "ok", "continue")
+
+
+def test_cross_criterion_interleaving_does_not_mask_no_progress(tmp_path):
+    ledger, _ = _start(tmp_path)
+    append_record(ledger, "C1", "a", "e1", "unsatisfied", "ok", "continue")
+    append_record(ledger, "C2", "b", "e2", "unsatisfied", "ok", "continue")
+    with pytest.raises(ValueError, match="no progress"):
+        append_record(ledger, "C1", "c", "e1", "unsatisfied", "ok", "continue")
+
+
+def test_record_criteria_digest_mismatch_rejected(tmp_path):
+    ledger, _ = _start(tmp_path)
+    append_record(ledger, "C1", "a", "e1", "satisfied", "ok", "escalate")
+    records = read_ledger(ledger)
+    records[1]["criteria_sha256"] = "0" * 64
+    ledger.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    ok, messages = check_ledger(ledger)
+    assert not ok
+    assert any("criteria_sha256 differs" in m for m in messages)
+
+
+def test_start_prev_must_be_empty(tmp_path):
+    ledger, _ = _start(tmp_path)
+    records = read_ledger(ledger)
+    records[0]["prev"] = "x"
+    ledger.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    ok, messages = check_ledger(ledger)
+    assert not ok
+    assert any("start record prev must be empty" in m for m in messages)
+
+
+def test_record_time_budget_rejects_appends(tmp_path):
+    ledger, _ = _start(tmp_path)
+    append_record(ledger, "C1", "a", "e1", "unsatisfied", "ok", "continue", max_iterations=1)
+    with pytest.raises(ValueError, match="exceeds host budget"):
+        append_record(ledger, "C1", "b", "e2", "unsatisfied", "ok", "continue", max_iterations=1)
+
+
+def test_check_uses_stored_criteria_path_when_not_given(tmp_path):
+    ledger, criteria = _start(tmp_path)
+    append_record(ledger, "C1", "a", "e1", "satisfied", "ok", "escalate")
+    criteria.write_text("changed\n", encoding="utf-8")
+    ok, messages = check_ledger(ledger)
+    assert not ok
+    assert any("frozen criteria" in m for m in messages)

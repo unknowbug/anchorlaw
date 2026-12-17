@@ -409,11 +409,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_lrecord.add_argument("--verdict", required=True, choices=["satisfied", "unsatisfied", "no-progress", "blocked"])
     p_lrecord.add_argument("--precondition", default="ok", choices=["ok", "expired"])
     p_lrecord.add_argument("--next", required=True, dest="next_action", choices=["continue", "escalate", "stop"])
+    p_lrecord.add_argument("--max-iterations", type=int, default=10,
+                           help="Host loop budget (default 10); exceeding it rejects the record")
 
     p_lcheck = p_loop_sub.add_parser("check", help="Validate a loop ledger against §15.7")
     p_lcheck.add_argument("--ledger", required=True)
     p_lcheck.add_argument("--criteria", help="Also verify the criteria file still matches the frozen digest")
-    p_lcheck.add_argument("--max-iterations", type=int, default=10)
+    p_lcheck.add_argument("--max-iterations", type=int, default=10, help="Host loop budget (default 10)")
 
     return parser
 
@@ -468,6 +470,7 @@ def _cmd_loop_dispatch(args):
                 verdict=args.verdict,
                 precondition_state=args.precondition,
                 next_action=args.next_action,
+                max_iterations=args.max_iterations,
             )
             _safe_print(f"{PASS} iteration {record['iteration']} appended: {args.verdict} -> {args.next_action}")
         elif action == "check":

@@ -367,7 +367,7 @@
 | **Self-loop execution profile** — §15.7: an executor iterates action→verification→evidence→verdict inside one approved stage against frozen criteria; append-only loop ledger; mechanical termination rules; authority boundaries unchanged | Model/host capabilities now support autonomous iteration; human-paced per-turn relay was an artifact of older hosts | [§15.7](#157-self-loop-execution-profile-v10) |
 | **Design-rationale audit** — §15.8: stage 1 declares a rationale per component and freezes its digest; implementation deviations must be disclosed; INFO hints and deletion/inlining experiment are evidence only; necessity of a component is an explicit non-goal | "Whether a component should exist" is not mechanically decidable; audit deviation from an approved rationale instead | [§15.8](#158-design-rationale-audit-v10) |
 | **Failure-impact assessment** — §15.9: optional isolated fault injection records the impact of a component's total failure (`failure_behavior`, five scenarios, six impact classes) | Reviewers need to know whether failure is contained and loud or becomes silent-wrong/cascade/data loss | [§15.9](#159-failure-impact-assessment-v10) |
-| **Attention-budget discipline** — skill checklists split into references, AGENTS.md files reduced to indexes, persona reduced to role + authority | Protocol §14's own trigger: attention dilution by always-on text | [§14](#14-agent-skills-anchor-skill-manifest-v05) |
+| **Attention-budget discipline** — skill checklists split into references, AGENTS.md files reduced to indexes, persona reduced to role + authority (DSH adaptation layer; §14 unchanged) | Protocol §14's own trigger: attention dilution by always-on text | DSH adaptation (`dsh/skills`, `dsh/cordis.patch.yml`, `AGENTS.md`); §14 text unchanged |
 | **Version bump** v0.28 → v1.0 | structural revision: self-loop execution profile + design rationale audit + failure-impact assessment | [§10](#10-versioning) |
 | **Verification Temporality** — a verification action's file-system side effects MUST be registered: `in-place` effects (overwriting a log, rebuilding an index, changing a gate default) MUST carry an addressable inverse or an explicit irreversible declaration with a reason; `derived` effects (a newly named artifact, a fresh temp dir) are compliant by construction. Registration only — automatic rollback is explicitly forbidden (it would destroy failed-round evidence). | CoreSwap: three real evidence losses on record — 260913-05 A2 first-round log overwritten by a same-label rerun (judge MUST-1 could only close with an honesty statement), 260917-03 K2-D5 half log, 260913-06 failed first run; `#144`/`#146` exist as project discipline but live in handover docs, not in the protocol; `merge_index.py` rebuild-style writes silently drop non-whitelisted fields (live data-loss risk). External study: the source paper explicitly places the inverse's correctness on the component author, NOT on the runtime — so a declaration guarantee is the accurate claim, not a structural one. | [§9.8](#98-verification-temporality-v022) |
 | **Criterion preconditions** — an acceptance criterion carries the external facts it depends on (`key` / `expected` / `check`); when a precondition lapses the criterion is **suspended** and its dependents are marked premise-expired. Status is NEVER auto-changed (§15.4 one-way transitions, §16.1 confirm hook). | CoreSwap #161: a criterion's observation object (world identity) had silently lapsed — the mechanical read still produced a "normal-looking" number, and the judge three-source cross-check did not catch it; #156 (whole arm VOID: a master switch was lost in the rerun basis), M11 seed mismatch (three occurrences). The §15.4 C gate counts *rounds* and cannot detect "the premise quietly expired". | [§15.1](#151-definition) / [§15.4](#154-consistency-contract) |
@@ -1150,7 +1150,7 @@ Rationale (CoreSwap #144/#146 + three recorded evidence losses): the protocol co
 
 - Protocol versions are `v{major}.{minor}`.
 - Minor version changes MUST be backward-compatible (old noise cards remain readable).
-- Current version: **v1.0** — first stable structural baseline. All components subject to change based on practice feedback.
+- Current version: **v1.0** — structural baseline; individual components carry their §8 maturity levels. All components subject to change based on practice feedback.
 
 ---
 
@@ -1964,8 +1964,8 @@ Supporting the profile MUST NOT be a precondition for protocol compatibility.
 
 **Reference implementation.** `python/anchorlaw/anchorlaw/loop.py` +
 `anchorlaw loop start|record|check` implement the ledger validator;
-`python/tests/test_loop.py` pins the rules above. The profile is
-**Unverified in practice** until a host trial produces a real ledger.
+`python/tests/test_loop.py` pins the rules above. Status is **Scoped** (validator
+implemented and tested; no host trial yet) until a real ledger is produced by a host trial.
 
 
 ### 15.8 Design-Rationale Audit (v1.0)
