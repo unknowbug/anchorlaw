@@ -65,22 +65,6 @@ const GUARDS = [
 
   // ── 扫描器：假绿与字符串字面量（issue #3）────────────────────────────────
   // ── 扫描器诚实性（v0.28）──────────────────────────────────────────────
-  { id: 'scanner-optional-import-guard', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'optional-import-guard',
-    why: 'v0.28 §12 挑战：可选依赖守卫被误判成 swallowed-exception；降级后必须仍以 INFO 单独上报' },
-  { id: 'scanner-skip-generated', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'SKIPPED_DIRS',
-    why: 'v0.28：build/ 里的陈旧副本让自扫 ERR 从 4 处读成 6 处；跳过生成目录是判据的一部分' },
-  { id: 'scanner-shared-iterator', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', needle: 'iter_python_files',
-    why: 'v0.28：报告里的扫了 N 个文件必须与真正扫描的集合同源' },
-  { id: 'anchors-staleness-fail-closed', kind: 'present', file: 'python/anchorlaw/anchorlaw/anchors.py', needle: 'Fail-closed',
-    why: 'v0.28 §5.3：读不出年龄必须升级为 stale；方向反了会让人误信已腐烂的边界' },
-  { id: 'scanner-no-scan-marker', kind: 'present', file: 'python/anchorlaw/anchorlaw/cli.py', needle: 'NO_SCAN',
-    why: 'issue #3：零文件被解析却报 [PASS] —— 假绿是本仓库反复修的失效形态' },
-  { id: 'scanner-comment-mask', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '_comment_mask',
-    why: 'issue #3：整行匹配会把字符串字面量里的 @anchor 配成假锚点' },
-  { id: 'scanner-lang-extensions', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: 'LANG_EXTENSIONS',
-    why: 'issue #3：--lang 原先只判"是否 python"，--lang go 会把 .cpp 一起扫' },
-  { id: 'scanner-rust-registered', kind: 'present', file: 'python/anchorlaw-scanner/anchorlaw_scanner/cpp.py', needle: '".rs"',
-    why: '2026-11-28 v0.27 注册 Rust 为注释式语言；被删掉即回退到 v0.16 的不支持状态' },
   // ── POSIX 门禁链（2026-12-05 宿主迁 Linux）────────────────────────────────
   { id: "posix-selfcheck-exists", kind: "present", file: "dsh/scripts/selfcheck.sh", needle: "audit_preset_rows.mjs",
     why: "2026-12-05：pwsh 不再是前提；没有 sh 孪生，整条门禁链在 Linux 上直接断掉" },
@@ -110,20 +94,12 @@ const GUARDS = [
   { id: "posix-homedir", kind: "present", file: "dsh/tests/audit_prompt_variables.mjs", needle: "homedir",
     why: "同一处：不引入 homedir 就只能写死某个平台的 home" },
   // 绝对 parts 判隐藏目录会把整树跳过（2026-12-08：TMPDIR 在点目录下时全量 0 结果）
-  { id: 'scanner-relative-hidden-filter', kind: 'absent', file: 'python/anchorlaw-scanner/anchorlaw_scanner/scanner.py', pattern: 'for part in py_file\\.parts',
-    why: 'v0.28.1：隐藏判定必须相对扫描根；用绝对 parts 会跳过整个项目' },
   // 2026-12-12：这四行从建 preset 起就漏抄（git log -S 全 0），补上后不得再悄悄消失
   { id: 'preset-document-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-document',
     why: 'v0.28.3：document 工具行；丢了 office 技能就没有 document_* 工具' },
   { id: 'preset-time-context-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-time-context',
     why: 'v0.28.3：时间上下文行；丢了模型看不到当前时间' },
   // 2026-12-17 DSH 0.3.0-rc.4 移除 workflow/Ralph 工具与 workflowEngine 服务（指南 v0.3.0-rc.3/workflow-ralph-removal）
-  { id: 'preset-workflow-ptc-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-workflow-ptc',
-    why: 'v0.28.7：rc.4 删除了该包，行门禁会 FAIL；disabled: true 不是修复，必须删行' },
-  { id: 'preset-tool-workflow-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-workflow',
-    why: 'v0.28.7：同上，workflow 工具已从 rc.4 移除' },
-  { id: 'preset-tool-ralph-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-ralph',
-    why: 'v0.28.7：Ralph 工具与实验 bundle 已从 rc.4 移除' },
   { id: 'preset-workflow-engine-isolate', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: 'workflowEngine',
     why: 'v0.28.7：workflowEngine 服务已删除，仅为旧 workflow 行存在的 isolate 必须移除' },
   { id: 'preset-progress-updates-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-progress-updates',
@@ -131,6 +107,62 @@ const GUARDS = [
   { id: 'gate-workspace-gap', kind: 'present', file: 'dsh/tests/audit_preset_rows.mjs', needle: 'workspacePackageDir',
     why: 'v0.28.3：区分"checkout 已构建但未安装"(WARN) 与"上游改名/移除"(FAIL)；去掉它会让打包缺口误判成事故' },
 ]
+
+// ── 守卫生命周期（2026-12-17 机制）─────────────────────────────────────────
+// 背景：结构性回归守卫只增不减，48 条里有 12 条已被行为测试或行门禁覆盖，
+// 却继续留在列表里。此后每条守卫都必须登记首次加入日期，并在加入后
+// MAX_GUARD_LIFE_DAYS 天内接受复核：到期即让门禁失败——要么证明该缺陷
+// 已被行为测试/门禁覆盖后删除，要么以新的 added 日期与新的理由重新加入
+// （重新加入是一次显式复核，不是默默续期）。生命周期映射与 GUARDS 双向
+// 校验：多一条、少一条、缺日期都失败。
+const MAX_GUARD_LIFE_DAYS = 180
+const GUARD_ADDED = {
+  'cwd-prompt-variable': '2026-11-27',
+  'backgroundMode-key': '2026-11-27',
+  'list-agents-subpath': '2026-11-27',
+  'engines-dsh-declared': '2026-11-27',
+  'desktop-profile-branch': '2026-11-27',
+  'selfcheck-asar-runtime': '2026-11-27',
+  'gate-parse-entry-yaml': '2026-11-27',
+  'plugin-inject-subprocess': '2026-11-27',
+  'plugin-python3-fallback': '2026-11-27',
+  'plugin-python-import-probe': '2026-12-14',
+  'plugin-workspace-venv': '2026-12-14',
+  'plugin-optional-call-time': '2026-11-27',
+  'installer-no-bom': '2026-11-27',
+  'installer-js-tag-stash': '2026-11-27',
+  'installer-stderr-tolerant': '2026-11-27',
+  'installer-python3-probe': '2026-11-27',
+  'gitattributes-lf': '2026-11-27',
+  'posix-selfcheck-exists': '2026-12-05',
+  'posix-selfcheck-vars': '2026-12-05',
+  'posix-selfcheck-regressions': '2026-12-05',
+  'posix-asar-runtime': '2026-12-05',
+  'posix-skip-switch': '2026-12-05',
+  'posix-selfcheck-not-pwsh': '2026-12-05',
+  'posix-install-exists': '2026-12-05',
+  'posix-install-rowgate': '2026-12-05',
+  'posix-install-helper': '2026-12-05',
+  'posix-venv-preference': '2026-12-05',
+  'posix-venv-preference-install': '2026-12-05',
+  'posix-checkout-discovery': '2026-12-05',
+  'posix-homedir': '2026-12-05',
+  'preset-document-row': '2026-12-12',
+  'preset-time-context-row': '2026-12-12',
+  'preset-workflow-engine-isolate': '2026-12-17',
+  'preset-progress-updates-row': '2026-12-17',
+  'gate-workspace-gap': '2026-12-12',
+}
+
+// 每个守卫必须带生命周期登记；允许用环境变量覆写"今天"以便测试过期路径。
+const TODAY = process.env.ANCHORLAW_GUARD_TODAY || new Date().toISOString().slice(0, 10)
+const REVIEW_WINDOW_DAYS = 14
+
+function addDays(dateStr, days) {
+  const t = Date.parse(dateStr + 'T00:00:00Z')
+  if (Number.isNaN(t)) return null
+  return new Date(t + days * 86400000).toISOString().slice(0, 10)
+}
 
 const failures = []
 const skipped = []
@@ -186,6 +218,46 @@ function checkVersionAlignment() {
 }
 
 checkVersionAlignment()
+
+// ── 生命周期校验（缺失/过期/多余登记都失败）───────────────────────────────
+function checkGuardLifecycle() {
+  const ids = GUARDS.map((g) => g.id)
+  const seen = new Set()
+  for (const id of ids) {
+    if (seen.has(id)) {
+      failures.push({ id, kind: 'present', file: 'audit_known_regressions.mjs', needle: id, why: '重复的守卫 id' })
+    }
+    seen.add(id)
+  }
+  for (const id of ids) {
+    const added = GUARD_ADDED[id]
+    if (added === undefined) {
+      failures.push({ id, kind: 'present', file: 'audit_known_regressions.mjs', needle: `GUARD_ADDED['${id}']`,
+        why: '守卫缺少生命周期登记（added 日期）——新守卫必须带 added，并最迟在 180 天后接受复核' })
+      continue
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(added) || addDays(added, 0) === null) {
+      failures.push({ id, kind: 'present', file: 'audit_known_regressions.mjs', needle: `added=${added}`,
+        why: '守卫的 added 必须是 YYYY-MM-DD' })
+      continue
+    }
+    const expires = addDays(added, MAX_GUARD_LIFE_DAYS)
+    if (TODAY > expires) {
+      failures.push({ id, kind: 'present', file: 'audit_known_regressions.mjs', needle: `expires ${expires}`,
+        why: `GUARD-EXPIRED（added ${added}，${MAX_GUARD_LIFE_DAYS} 天已过）：请复核——若缺陷已由行为测试/门禁覆盖就删除本守卫；若仍需结构守卫，以新的 added 日期与新的理由重新加入（一次显式复核）` })
+    } else if (addDays(TODAY, REVIEW_WINDOW_DAYS) >= expires) {
+      console.log(`  REVIEW SOON  ${id} expires ${expires}`)
+    }
+  }
+  for (const id of Object.keys(GUARD_ADDED)) {
+    if (!seen.has(id)) {
+      failures.push({ id, kind: 'present', file: 'audit_known_regressions.mjs', needle: `GUARD_ADDED['${id}']`,
+        why: '生命周期登记残留：GUARDS 里已无此守卫，请同步删除登记' })
+    }
+  }
+}
+
+checkGuardLifecycle()
 
 // ── 报告 ────────────────────────────────────────────────────────────────
 console.log(`  ${GUARDS.length + 1} known-regression guard(s) checked against ${REPO}`)
