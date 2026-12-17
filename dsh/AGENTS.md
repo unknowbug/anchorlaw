@@ -45,7 +45,7 @@
 
 **同步纪律（核心铁律）**：所有修改只改本目录事实源，然后跑 `scripts/install.ps1` 重装——安装产物一律视为可再生，禁止手改。装完跑 `scripts/selfcheck.ps1` 验证。技能**正文**直接在本目录 `skills/` 修改；`tests/test_manifest.py` 守护 DSH manifest 合法性（kebab-case、frontmatter、技能集）。
 
-**anchorlaw preset 的行面（2026-12-12）**：`preset-anchorlaw` 现 **23 行**，对照出厂 `preset-standard`（24 行）——**有意不挂** `tool-plugin-manager`、`tool-plugin-market`（宿主运维/市场能力，Judge 流水线用不到，且 marketplace 会引入外部来源）；多出的一行是本 bundle 自己的 `anchorlaw-tools`。同日补入 `time-context`、`tool-schedule`、`tool-cordis`、`tool-document`：这四行**从建 preset 起就缺失且无人记录理由**（`git log -S` 全为 0），属漏抄而非设计。`@deepseek-ai/dsh-tool-document` 的上游包在 `apps/cli` 里是 `workspace:*` 依赖，但曾出现"已构建却未装进 node_modules"的打包缺口（出厂 `preset-standard` 同样带这条死行）。门禁对此类"checkout 工作区里有、安装里没有"的行报 **WARN（行保持惰性，装上即活）**，对真正改名/移除仍 **FAIL**；2026-12-12 宿主已补装，本机该行已生效且 WARN 消失。
+**anchorlaw preset 的行面（2026-12-17，DSH 0.3.0-rc.4）**：`preset-anchorlaw` 现 **28 行**，对照出厂 `preset-standard`（27 行）——**有意不挂** `tool-plugin-manager`、`tool-plugin-market`（宿主运维/市场能力，Judge 流水线用不到）；多出本 bundle 的 `anchorlaw-tools` 行与两条 `disabled: true` 的外部 provider 行（`tool-subagent-codex`/`tool-subagent-claude-code`）。**rc.4 移除 workflow/Ralph 工具**（`@deepseek-ai/dsh-workflow-ptc`、`@deepseek-ai/dsh-tool-workflow`、`@deepseek-ai/dsh-tool-ralph` 与 `workflowEngine` 服务，指南 `v0.3.0-rc.3/workflow-ralph-removal`）：本 preset 删除这三行、去掉 `delegation` group 包裹与 `isolate.workflowEngine`，并按标准位置补入 `progress-updates`（`@deepseek-ai/dsh-progress-updates`）。**`disabled: true` 不是修复**——行门禁对解析不到的包名一律 FAIL，手工禁用后自检仍是红的；回归守卫锁定这五条。2026-12-12 补入的 `time-context`/`tool-schedule`/`tool-cordis`/`tool-document` 仍在。
 
 **版本号约定（2026-11-17 起）**：两个版本概念分开，别混用。
 

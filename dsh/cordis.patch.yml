@@ -43,6 +43,9 @@
 
                 Maintain the Anchorlaw DSH project in this workspace per AGENTS.md: keep the self-check green, keep skills/plugin/preset in sync via scripts/install.ps1, and mirror protocol changes from the upstream repo (github.com/unknowbug/anchorlaw) with evidence (changelog/maturity/§11 audit discipline).
 
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
+
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -132,63 +135,43 @@
                   tailChars: 1024
 
           # ── delegation (scout/worker/judge run isolated via subagent) ───────────────
+          # Flat rows as of DSH 0.3.0-rc.4: upstream removed the workflow/Ralph tools
+          # and the delegation group wrapper (the old orchestration-engine isolate went with them).
 
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
+              provider: spawn
+              toolName: subagent
 
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
 
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
+          # Optional external-agent providers. Production dsh does NOT install these
+          # bundles: install the matching Bundle in this Profile and restart the Host,
+          # then remove `disabled` from the row you want. Host availability alone
+          # grants no tool.
+          - id: tool-subagent-codex
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: codex
+              toolName: subagent_codex
+              maxDepth: provider-managed
 
-              # Optional external-agent providers. Production dsh does NOT install these
-              # bundles: install the matching Bundle in this Profile and restart the Host,
-              # then remove `disabled` from the row you want. Host availability alone
-              # grants no tool. (Kept in parity with the official standard preset.)
-              - id: tool-subagent-codex
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: codex
-                  toolName: subagent_codex
-                  maxDepth: provider-managed
-
-              - id: tool-subagent-claude-code
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: claude-code
-                  toolName: subagent_claude_code
-                  maxDepth: provider-managed
-
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-
-              # Ralph loop (optional; disabled by upstream default — enable per the note above)
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                disabled: true
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
+          - id: tool-subagent-claude-code
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: claude-code
+              toolName: subagent_claude_code
+              maxDepth: provider-managed
 
           # ── remaining model-facing rows ─────────────────────────────────────────────
 

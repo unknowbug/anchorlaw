@@ -117,6 +117,17 @@ const GUARDS = [
     why: 'v0.28.3：document 工具行；丢了 office 技能就没有 document_* 工具' },
   { id: 'preset-time-context-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-time-context',
     why: 'v0.28.3：时间上下文行；丢了模型看不到当前时间' },
+  // 2026-12-17 DSH 0.3.0-rc.4 移除 workflow/Ralph 工具与 workflowEngine 服务（指南 v0.3.0-rc.3/workflow-ralph-removal）
+  { id: 'preset-workflow-ptc-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-workflow-ptc',
+    why: 'v0.28.7：rc.4 删除了该包，行门禁会 FAIL；disabled: true 不是修复，必须删行' },
+  { id: 'preset-tool-workflow-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-workflow',
+    why: 'v0.28.7：同上，workflow 工具已从 rc.4 移除' },
+  { id: 'preset-tool-ralph-removed', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-tool-ralph',
+    why: 'v0.28.7：Ralph 工具与实验 bundle 已从 rc.4 移除' },
+  { id: 'preset-workflow-engine-isolate', kind: 'absent', file: 'dsh/cordis.patch.yml', needle: 'workflowEngine',
+    why: 'v0.28.7：workflowEngine 服务已删除，仅为旧 workflow 行存在的 isolate 必须移除' },
+  { id: 'preset-progress-updates-row', kind: 'present', file: 'dsh/cordis.patch.yml', needle: '@deepseek-ai/dsh-progress-updates',
+    why: 'v0.28.7：rc.4 的 standard preset 新增该行；漏抄会让本 preset 再次落后于标准行面' },
   { id: 'gate-workspace-gap', kind: 'present', file: 'dsh/tests/audit_preset_rows.mjs', needle: 'workspacePackageDir',
     why: 'v0.28.3：区分"checkout 已构建但未安装"(WARN) 与"上游改名/移除"(FAIL)；去掉它会让打包缺口误判成事故' },
 ]
