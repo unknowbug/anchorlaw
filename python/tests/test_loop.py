@@ -130,6 +130,8 @@ def test_same_evidence_on_different_criteria_is_allowed(tmp_path):
     ledger, _ = _start(tmp_path)
     append_record(ledger, "C1", "a", "e1", "unsatisfied", "ok", "continue")
     append_record(ledger, "C2", "b", "e1", "unsatisfied", "ok", "continue")
+    ok, messages = check_ledger(ledger)
+    assert ok, messages
 
 
 def test_cross_criterion_interleaving_does_not_mask_no_progress(tmp_path):
@@ -175,3 +177,23 @@ def test_check_uses_stored_criteria_path_when_not_given(tmp_path):
     ok, messages = check_ledger(ledger)
     assert not ok
     assert any("frozen criteria" in m for m in messages)
+
+
+def test_cli_record_budget_exit_code(tmp_path):
+    from anchorlaw import cli
+
+    ledger = tmp_path / "cli.jsonl"
+    criteria = _criteria(tmp_path)
+    cli.main(["loop", "start", "--ledger", str(ledger), "--criteria", str(criteria)])
+    cli.main([
+        "loop", "record", "--ledger", str(ledger), "--criterion-id", "C1",
+        "--action", "a", "--evidence-ref", "e1", "--verdict", "unsatisfied",
+        "--next", "continue", "--max-iterations", "1",
+    ])
+    with pytest.raises(SystemExit) as exc:
+        cli.main([
+            "loop", "record", "--ledger", str(ledger), "--criterion-id", "C1",
+            "--action", "b", "--evidence-ref", "e2", "--verdict", "unsatisfied",
+            "--next", "continue", "--max-iterations", "1",
+        ])
+    assert exc.value.code == 1

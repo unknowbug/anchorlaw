@@ -202,7 +202,7 @@ def check_ledger(
         try:
             current = criteria_digest(Path(criteria_path))
         except OSError as exc:
-            return False, [f"cannot read criteria artifact: {exc}"]
+            return False, [f"cannot read criteria artifact: {exc} (stored path comes from the ledger start record; pass --criteria to override)"]
         if current != criteria_sha256:
             messages.append("acceptance criteria file changed since loop start (frozen criteria violated)")
 
