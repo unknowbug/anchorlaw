@@ -51,7 +51,7 @@ Judge 驱动四段流水线人格（协议 §15.4）：输入契约 → 实施�
 
 | 组件 | 位置 | 状态 |
 |------|------|------|
-| **协议正文** | `spec/protocol-v0.28.md` | 语言无关代码验证协议（当前版） |
+| **协议正文** | `spec/protocol-v1.0.md` | 语言无关代码验证协议（当前版） |
 | **Python** | `python/anchorlaw-scanner` + `python/anchorlaw` | 扫描器（已验证）+ 锚点/噪声/CLI（实验性）——DSH 工具后端 |
 | **TypeScript** | `typescript/anchorlaw-scanner` | TS/JS 扫描器（开发中） |
 
@@ -72,6 +72,8 @@ Judge 驱动四段流水线人格（协议 §15.4）：输入契约 → 实施�
 
 > **版本号约定**：`X.Y` 是**协议规范版本**——`spec/` 下一版一文件、只有正文实质改动才变；第三位 `Z` 是 **FIX 发布版**——只发实现或宿主适配的修复，**绝不新建规范文件**。所以 `0.26.1` 是叠在 `0.26` 上的修复，而协议升级是 `0.26` → `0.27`。
 
+> **v1.0.0（2026-12-17）：** 结构性发布——协议 `v1.0`。① 自循环执行档（§15.7）：冻结验收判据、append-only 循环账本、机械终止规则（satisfied→独立审查、no-progress→升级、前提过期挂起、预算到顶停止）；权威结构不变（`confirmed` 人类授予、独立审查、3 轮硬停止）。参考实现 `anchorlaw loop start|record|check`（`python/anchorlaw/anchorlaw/loop.py`）+ 10 个测试（`python/tests/test_loop.py`）；合成 CLI 试点见 `docs/assessments/2026-12-17-self-loop-pilot.md`。② 设计理由审计（§15.8）：stage-1 声明设计理由并冻结摘要、越界必须登记 deviation、INFO 级局部提示（纯转发空壳/单实现接口/零引用抽象）、可选删除/内联实验；组件“必要性”明确列为非目标。③ 失效影响评估（§15.9）：声明 `failure_behavior`、五类故障注入、六类影响，只在隔离环境做。④ 注意力预算纪律：根与 dsh 的 AGENTS.md 裁剪为索引，anchor-judge 拆分（SKILL.md 8KB→2.3KB + references），persona 2KB→约 0.7KB，协议指针同步到 `spec/protocol-v1.0.md`。新条款在 §8/§11 标 Scoped/Conjecture。134 测试，八段自检全绿。
+>
 > **v0.28.8（2026-12-17）：** FIX 发布——回归门禁有了生命周期，积压从 48 条清到 36 条。结构性守卫此前只进不出：48 条里有 12 条已被行为测试或 preset 行门禁覆盖（`workflow-ptc`/`tool-workflow`/`tool-ralph` 的包解析不到本身就是行门禁的 FAIL；可选依赖分流、跳过生成目录、共享迭代器、staleness fail-closed、`NO_SCAN`、注释掩码、`LANG_EXTENSIONS`、Rust 注册、相对隐藏过滤都有 Python 测试），已删除。其余每条守卫在 `GUARD_ADDED` 里登记首次加入日期，由门禁强制校验：缺登记失败、重复 id 失败、登记残留失败；加入满 180 天后以 `GUARD-EXPIRED` 失败——复核者要么删掉它（缺陷已由行为测试/门禁覆盖），要么用新的 `added` 日期重新论证加入（一次显式复核，不是默默续期）。距到期 14 天内的守卫会列 `REVIEW SOON`。`ANCHORLAW_GUARD_TODAY` 可覆写"今天"以便测试过期路径（设为 2027-12-01 时门禁报 35 条过期并 exit 1）。36 条守卫 + 1 条版本一致性检查；124 测试。
 >
 > **v0.28.7（2026-12-17）：** FIX 发布——DSH `0.3.0-rc.4` 移除了 workflow 与 Ralph 工具。上游提交 `cfe24186a1` 删掉了 `@deepseek-ai/dsh-workflow-ptc`、`@deepseek-ai/dsh-tool-workflow`、`@deepseek-ai/dsh-tool-ralph`、实验性 Ralph bundle 与 `workflowEngine` 服务；升级指南（`v0.3.0-rc.3/workflow-ralph-removal`）要求从自定义 preset 列表删除这些行、其覆盖配置以及仅为它们存在的 `workflowEngine` isolation。**加 `disabled: true` 不是修复**：行门禁仍会对解析不到的包名报错（这是对的），所以手工禁用后自检依然是红的。本 preset 现已删除三条死行、去掉 `delegation` group 包裹及其 `isolate.workflowEngine`，并在与 `preset-standard` 相同的位置补上新增的 `progress-updates` 行（`@deepseek-ai/dsh-progress-updates`，负责 behavior-progress-updates 提示词段）。行数 28 vs 标准 27：−plugin-manager/−plugin-market，+anchorlaw-tools，+两条 disabled 外部 provider 行。提示词变量仍只有 `model`/`provider`；`ctx.tools.register()` 与 `tool-subagent` 配置键未变。新增 5 条守卫锁定回归（3 条死引用不得复现、`workflowEngine` 不得复现、`progress-updates` 必须在场）。124 测试、29 条引用全部可解析。
@@ -175,7 +177,7 @@ anchorlaw/
 │   ├── scripts/                   # install.ps1 / selfcheck.ps1
 │   └── AGENTS.md                  # DSH 维护入口
 ├── spec/
-│   └── protocol-v0.28.md          # 语言无关协议（当前版）
+│   └── protocol-v1.0.md          # 语言无关协议（当前版）
 ├── python/                        # 协议实现（DSH 工具后端）
 │   ├── anchorlaw-scanner/         # 独立扫描器（Level 1, 已验证）
 │   └── anchorlaw/                 # 锚点 / 噪声 / CLI（Level 2-4, 实验性）
@@ -202,8 +204,8 @@ anchorlaw/
 
 ## 参考
 
-- [协议规范 v0.18](spec/protocol-v0.28.md)
-- 降级验证：[协议 §9](spec/protocol-v0.28.md#9-degraded-verification-v03-draft)
+- [协议规范 v1.0](spec/protocol-v1.0.md)
+- 降级验证：[协议 §9](spec/protocol-v1.0.md#9-degraded-verification-v03-draft)
 - 唯物实践论方法论——本协议的哲学基础
 
 ---

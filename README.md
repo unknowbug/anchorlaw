@@ -51,7 +51,7 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 | Component | Where | State |
 |-----------|-------|-------|
-| **Spec** | `spec/protocol-v0.28.md` | Language-agnostic code-verification protocol (current) |
+| **Spec** | `spec/protocol-v1.0.md` | Language-agnostic code-verification protocol (current) |
 | **Python** | `python/anchorlaw-scanner` + `python/anchorlaw` | Scanner (verified) + anchors/noise/CLI (experimental) — the DSH tool backend |
 | **TypeScript** | `typescript/anchorlaw-scanner` | TS/JS scanner (in development) |
 
@@ -72,6 +72,8 @@ The protocol itself lives at the repo root and is host-neutral — the DSH tools
 
 > **Versioning.** `X.Y` is the protocol spec version — one frozen file per version under `spec/`, and it changes only when the normative text changes. A third digit `Z` is a **FIX release**: it ships fixes to the implementations or the host adaptation and never creates a new spec file. So `0.26.1` is a fix on top of `0.26`, and an upgrade in the protocol is `0.26` → `0.27`.
 
+> **v1.0.0 (2026-12-17):** Structural release — protocol `v1.0`. ① self-loop execution profile (§15.7): frozen acceptance criteria, append-only loop ledger, mechanical termination (satisfied→independent review, no-progress→escalate, expired preconditions suspend, budget halts); authority unchanged (`confirmed` human-only, independent review, 3-round halt). Reference: `anchorlaw loop start|record|check` (`python/anchorlaw/anchorlaw/loop.py`) + 10 tests (`python/tests/test_loop.py`); synthetic CLI pilot in `docs/assessments/2026-12-17-self-loop-pilot.md`. ② design-rationale audit (§15.8): stage-1 rationale + frozen digest, deviation disclosure, optional INFO hints (pass-through shell, single-implementation interface, zero-reference abstraction), optional deletion/inlining experiment; component necessity is explicitly a non-goal. ③ failure-impact assessment (§15.9): declared `failure_behavior`, five fault scenarios, six impact classes, isolated experiments only. ④ attention-budget discipline: root/dsh AGENTS.md trimmed to indexes, anchor-judge split (SKILL.md 8KB → 2.3KB + references), persona 2KB → ~0.7KB, protocol pointers synced to `spec/protocol-v1.0.md`. New clauses marked Scoped / Conjecture in §8 + §11. 134 tests, eight-segment self-check green.
+>
 > **v0.28.8 (2026-12-17):** FIX release — the regression gate now has a lifecycle, and its backlog was cut from 48 to 36. Structural guards had only ever been added: of 48, twelve were already pinned by behaviour tests or by the preset-row gate (`workflow-ptc`/`tool-workflow`/`tool-ralph` unresolvable packages are a row-gate FAIL; optional-import split, skipped generated dirs, shared iterator, fail-closed staleness, `NO_SCAN`, comment mask, `LANG_EXTENSIONS`, Rust registration and the relative hidden filter all have Python tests) — they are removed. Every remaining guard now carries an `added` date in `GUARD_ADDED`, enforced by the gate: missing metadata fails, a duplicate id fails, a stale metadata entry fails, and after 180 days a guard fails as `GUARD-EXPIRED` — the reviewer must either delete it (behaviour test/gate already covers the defect) or re-justify it with a fresh `added` date (an explicit review, not a silent renewal). Guards within 14 days of expiry are listed as `REVIEW SOON`. `ANCHORLAW_GUARD_TODAY` overrides today for testing the expiry path (set to 2027-12-01, the gate reports 35 expired guards and exits 1). 36 guards + 1 version-alignment check; 124 tests.
 >
 > **v0.28.7 (2026-12-17):** FIX release — DSH `0.3.0-rc.4` removed the workflow and Ralph tools. Upstream commit `cfe24186a1` deleted `@deepseek-ai/dsh-workflow-ptc`, `@deepseek-ai/dsh-tool-workflow`, `@deepseek-ai/dsh-tool-ralph`, the experimental Ralph bundle and the `workflowEngine` service; the upgrade guide (`v0.3.0-rc.3/workflow-ralph-removal`) says to remove those rows, overrides and any `workflowEngine` isolation from custom preset lists. A `disabled: true` row is not a fix — the row gate (correctly) still fails on unresolvable package names, which is why the manual disable left the self-check red. This preset now drops the three dead rows, drops the `delegation` group wrapper and its `isolate.workflowEngine`, and adds the new `progress-updates` row (`@deepseek-ai/dsh-progress-updates`, exposes the behavior-progress-updates prompt section) in the same position as `preset-standard` (28 rows vs standard 27: −plugin-manager/−plugin-market, +anchorlaw-tools, +two disabled external-provider rows). Prompt variables are still `model`/`provider`; `ctx.tools.register()` and the `tool-subagent` config keys are unchanged. Regressions locked by 5 new guards (3 absent references, absent `workflowEngine`, present `progress-updates`). 124 tests, 29 references resolvable.
@@ -175,7 +177,7 @@ anchorlaw/
 │   ├── scripts/                   # install.ps1 / selfcheck.ps1
 │   └── AGENTS.md                  # DSH maintenance entry
 ├── spec/
-│   └── protocol-v0.28.md          # Language-neutral protocol (current)
+│   └── protocol-v1.0.md          # Language-neutral protocol (current)
 ├── python/                        # Protocol implementation (DSH tool backend)
 │   ├── anchorlaw-scanner/         # Standalone scanner (Level 1, VERIFIED)
 │   └── anchorlaw/                 # Anchors / noise / CLI (Level 2-4, EXPERIMENTAL)
@@ -202,8 +204,8 @@ Start a discussion on [GitHub Discussions]() or open an issue with your findings
 
 ## References
 
-- [Protocol Specification v0.18](spec/protocol-v0.28.md)
-- Degraded Verification: [§9 of the spec](spec/protocol-v0.28.md#9-degraded-verification-v03-draft)
+- [Protocol Specification v1.0](spec/protocol-v1.0.md)
+- Degraded Verification: [§9 of the spec](spec/protocol-v1.0.md#9-degraded-verification-v03-draft)
 - [Materialist Practice Theory](https://github.com/unknowbug/anchorlaw/wiki) — the philosophical foundation
 
 ---

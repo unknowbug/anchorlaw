@@ -10,6 +10,9 @@ anchorlaw CLI — 唯物实践论代码验证的命令行入口。
     python -m anchorlaw report <path>      生成综合报告
     python -m anchorlaw ai-context         导出 AI 上下文注入文本
     python -m anchorlaw curriculum         导出从噪声中提炼的课程
+    python -m anchorlaw loop start --ledger <jsonl> --criteria <file>
+    python -m anchorlaw loop record --ledger <jsonl> --criterion-id <id> --action <text> --evidence-ref <ref> --verdict <v> --next <n>
+    python -m anchorlaw loop check --ledger <jsonl> [--criteria <file>] [--max-iterations N]
 """
 
 import argparse
@@ -391,6 +394,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("curriculum", help="Export curriculum from noise")
     sub.add_parser("init", help="Initialize .anchorlaw working directory")
 
+    p_loop = sub.add_parser("loop", help="Self-loop execution ledger (§15.7)")
+    p_loop_sub = p_loop.add_subparsers(dest="loop_action")
+
+    p_lstart = p_loop_sub.add_parser("start", help="Start a loop ledger from a frozen criteria artifact")
+    p_lstart.add_argument("--ledger", required=True, help="Path of the loop ledger (JSONL)")
+    p_lstart.add_argument("--criteria", required=True, help="Acceptance-criteria artifact to freeze (sha256)")
+
+    p_lrecord = p_loop_sub.add_parser("record", help="Append one iteration record")
+    p_lrecord.add_argument("--ledger", required=True)
+    p_lrecord.add_argument("--criterion-id", required=True)
+    p_lrecord.add_argument("--action", required=True)
+    p_lrecord.add_argument("--evidence-ref", required=True)
+    p_lrecord.add_argument("--verdict", required=True, choices=["satisfied", "unsatisfied", "no-progress", "blocked"])
+    p_lrecord.add_argument("--precondition", default="ok", choices=["ok", "expired"])
+    p_lrecord.add_argument("--next", required=True, dest="next_action", choices=["continue", "escalate", "stop"])
+
+    p_lcheck = p_loop_sub.add_parser("check", help="Validate a loop ledger against §15.7")
+    p_lcheck.add_argument("--ledger", required=True)
+    p_lcheck.add_argument("--criteria", help="Also verify the criteria file still matches the frozen digest")
+    p_lcheck.add_argument("--max-iterations", type=int, default=10)
+
     return parser
 
 
@@ -410,6 +434,7 @@ def main(args: Optional[list] = None):
         "ai-context": _cmd_ai_context,
         "curriculum": _cmd_curriculum,
         "init": _cmd_init,
+        "loop": _cmd_loop_dispatch,
     }
 
     cmd_fn = commands.get(args.command)
@@ -417,6 +442,50 @@ def main(args: Optional[list] = None):
         cmd_fn(args)
     else:
         parser.print_help()
+        sys.exit(1)
+
+
+def _cmd_loop_dispatch(args):
+    """Dispatch self-loop ledger subcommands (§15.7)."""
+    from anchorlaw.loop import append_record, check_ledger, start_ledger, summarize_ledger
+
+    action = getattr(args, "loop_action", None)
+    if not action:
+        _safe_print("Specify loop operation: start | record | check")
+        sys.exit(1)
+    ledger = Path(args.ledger)
+    try:
+        if action == "start":
+            record = start_ledger(ledger, Path(args.criteria))
+            _safe_print(f"{PASS} loop started: {ledger}")
+            _safe_print(f"  criteria_sha256: {record['criteria_sha256']}")
+        elif action == "record":
+            record = append_record(
+                ledger,
+                criterion_id=args.criterion_id,
+                action=args.action,
+                evidence_ref=args.evidence_ref,
+                verdict=args.verdict,
+                precondition_state=args.precondition,
+                next_action=args.next_action,
+            )
+            _safe_print(f"{PASS} iteration {record['iteration']} appended: {args.verdict} -> {args.next_action}")
+        elif action == "check":
+            criteria = Path(args.criteria) if args.criteria else None
+            ok, messages = check_ledger(ledger, criteria_path=criteria, max_iterations=args.max_iterations)
+            if ok:
+                summary = summarize_ledger(ledger)
+                _safe_print(f"{PASS} loop ledger valid — {summary['iterations']} iteration(s), verdicts {summary['by_verdict']}")
+            else:
+                _safe_print(f"{FAIL} loop ledger invalid ({len(messages)} issue(s)):")
+                for message in messages:
+                    _safe_print(f"  - {message}")
+                sys.exit(1)
+        else:
+            _safe_print(f"Unknown loop action: {action}")
+            sys.exit(1)
+    except (OSError, ValueError) as exc:
+        _safe_print(f"{FAIL} loop {action} failed: {exc}")
         sys.exit(1)
 
 
