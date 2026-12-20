@@ -7,7 +7,7 @@ name = "anchorlaw-scanner"
 version = "0.1.0"
 description = "Defensive code pattern scanner — Anchorlaw Protocol Level 1"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "MITNC-1.0 (LicenseRef-MITNC-1.0)"}
 requires-python = ">=3.9"
 authors = [{name = "Anchorlaw Community"}]
 keywords = ["static-analysis", "code-quality", "defensive-patterns", "vibe-coding", "anchorlaw"]

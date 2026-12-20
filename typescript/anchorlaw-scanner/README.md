@@ -121,4 +121,4 @@ This port needs **practice data**:
 
 ## License
 
-MIT
+MITNC-1.0 (MIT + NO CLAUDE, SPDX: LicenseRef-MITNC-1.0) with Addendum A. MIT-style terms for everyone except Anthropic, PBC and its Affiliates. See [LICENSE](../../LICENSE).

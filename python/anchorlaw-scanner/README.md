@@ -58,4 +58,4 @@ For the full protocol including `@anchor.test` anchors, noise card tracking, and
 
 ## License
 
-MIT
+MITNC-1.0 (MIT + NO CLAUDE, SPDX: LicenseRef-MITNC-1.0) with Addendum A. See [LICENSE](../../../LICENSE).

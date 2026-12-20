@@ -21,7 +21,7 @@
     "typescript",
     "ast"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "typescript": "^5.0.0"
   },

@@ -213,3 +213,9 @@ Start a discussion on [GitHub Discussions]() or open an issue with your findings
 > "This project does not promise eternal truth. It promises a set of tools forged in current historical conditions, open to being replaced by better ones. Its highest commitment is to make its users capable of questioning, improving, and ultimately transcending it."
 >
 > — First Law, Applied Reflexively
+
+---
+
+## License
+
+MITNC-1.0 (MIT + NO CLAUDE, SPDX: LicenseRef-MITNC-1.0) with Addendum A. MIT-style terms for everyone except Anthropic, PBC and its Affiliates. See [LICENSE](LICENSE).

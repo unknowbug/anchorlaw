@@ -7,7 +7,7 @@ name = "anchorlaw"
 version = "0.1.0"
 description = "Anchorlaw Protocol — code verification for vibe coding (Level 2-4)"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "MITNC-1.0 (LicenseRef-MITNC-1.0)"}
 requires-python = ">=3.9"
 dependencies = [
     "anchorlaw-scanner>=0.1.0",
