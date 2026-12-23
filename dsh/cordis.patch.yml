@@ -129,17 +129,21 @@
                   tailChars: 1024
 
           # ── delegation (scout/worker/judge run isolated via subagent) ───────────────
-          # Flat rows as of DSH 0.3.0-rc.4: upstream removed the workflow/Ralph tools
-          # and the delegation group wrapper (the old orchestration-engine isolate went with them).
+          # Flat rows as of DSH 0.4.0-alpha.1 (same shape since 0.3.0-rc.4): upstream removed
+          # the workflow/Ralph tools and the delegation group wrapper.
 
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
               provider: spawn
               toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
 
           - id: tool-subagent-fork
             name: '@deepseek-ai/dsh-tool-subagent'
@@ -180,7 +184,7 @@
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
-              fetch: false
+              fetch: true
               searchTimeoutMs: 60000
 
           - id: tool-cordis

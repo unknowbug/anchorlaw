@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/dsh-anchorlaw",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Anchorlaw 协议的 DSH 宿主适配 bundle：anchorlaw agent preset（Judge 驱动四段流水线）+ 4 个 anchorlaw_* 模型工具",
   "type": "module",
@@ -14,7 +14,7 @@
   ],
   "license": "SEE LICENSE IN LICENSE",
   "engines": {
-    "dsh": ">=0.2.0 <0.4.0"
+    "dsh": ">=0.2.0 <0.5.0"
   },
   "dsh": {
     "bundle": {
